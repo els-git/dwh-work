@@ -54,6 +54,12 @@ class SourceSystemCreateRequest(BaseModel):
         max_length=4000,
     )
 
+    # I13-16: module of the source (package 039), required in the form
+    module_code: str = Field(
+        min_length=1,
+        max_length=64,
+    )
+
 
 class SourceSystemUpdateRequest(BaseModel):
     name: str = Field(
@@ -69,6 +75,11 @@ class SourceSystemUpdateRequest(BaseModel):
     description: str | None = Field(
         default=None,
         max_length=4000,
+    )
+
+    module_code: str = Field(
+        min_length=1,
+        max_length=64,
     )
 
 
@@ -361,7 +372,23 @@ def list_source_systems(
                     ),
                 )
 
-                return cur.fetchall()
+                rows = cur.fetchall()
+
+                cur.execute(
+                    "SELECT * FROM app.integration_source_system_modules(%s)",
+                    (token_hash,),
+                )
+                modules = {
+                    m["source_system_id"]: m
+                    for m in cur.fetchall()
+                }
+
+                for row in rows:
+                    module = modules.get(row["source_system_id"]) or {}
+                    row["module_code"] = module.get("module_code")
+                    row["module_name"] = module.get("module_name")
+
+                return rows
 
     except psycopg.Error as exc:
         _raise_database_error(
@@ -431,6 +458,13 @@ def create_source_system(
                         raise RuntimeError(
                             "Source system id was not returned"
                         )
+
+                    _set_source_module(
+                        cur,
+                        token_hash,
+                        row["source_system_id"],
+                        payload.module_code,
+                    )
 
                 conn.commit()
 
@@ -506,6 +540,13 @@ def update_source_system(
 
                     row = cur.fetchone()
 
+                    module_changed = _set_source_module(
+                        cur,
+                        token_hash,
+                        source_system_id,
+                        payload.module_code,
+                    )
+
                 conn.commit()
 
                 return ChangedResponse(
@@ -513,6 +554,7 @@ def update_source_system(
                         row
                         and row["changed"]
                     )
+                    or module_changed
                 )
 
             except Exception:
@@ -526,6 +568,54 @@ def update_source_system(
 
     raise RuntimeError(
         "Unreachable source system update state"
+    )
+
+
+def _set_source_module(
+    cur,
+    token_hash: str,
+    source_system_id: int,
+    module_code: str,
+) -> bool:
+    """I13-16: module of the source, in the transaction of the create/update (package 039 checks and audits)."""
+    cur.execute(
+        "SELECT app.integration_source_system_set_module(%s, %s, %s) AS changed",
+        (token_hash, source_system_id, module_code.strip().upper()),
+    )
+    row = cur.fetchone()
+    return bool(row and row["changed"])
+
+
+@router.get(
+    "/module-options",
+)
+def list_module_options(
+    request: Request,
+) -> list[dict]:
+    """Active modules for the field "Module" of the source form (I13-16)."""
+    token_hash = _session_token_hash(
+        request
+    )
+
+    try:
+        with closing(
+            connect_control(config)
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT * FROM app.integration_module_options(%s)",
+                    (token_hash,),
+                )
+
+                return cur.fetchall()
+
+    except psycopg.Error as exc:
+        _raise_database_error(
+            exc
+        )
+
+    raise RuntimeError(
+        "Unreachable module options state"
     )
 
 

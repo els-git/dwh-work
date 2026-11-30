@@ -12,6 +12,7 @@ import {
   createIntegrationSourceObject,
   createIntegrationSourceSystem,
   deleteIntegrationSourceObject,
+  getIntegrationModuleOptions,
   getIntegrationSourceObjectUsage,
   getIntegrationSourceObjects,
   getIntegrationSourceSystems,
@@ -26,6 +27,7 @@ import {
 } from './integrationAdminApi'
 
 import type {
+  IntegrationModuleOption,
   IntegrationSourceObject,
   IntegrationSourceSystem,
   ObjectLoadStatus,
@@ -197,6 +199,40 @@ function AdminIntegrationsPage() {
     systemDescription,
     setSystemDescription,
   ] = useState('')
+
+  // I13-16: module of the source (required in the form), active modules and the list filter
+  const [
+    systemModule,
+    setSystemModule,
+  ] = useState('')
+
+  const [
+    moduleOptions,
+    setModuleOptions,
+  ] = useState<IntegrationModuleOption[]>([])
+
+  const [
+    moduleFilter,
+    setModuleFilter,
+  ] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    getIntegrationModuleOptions()
+      .then(options => {
+        if (!cancelled) {
+          setModuleOptions(options)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModuleOptions([])
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const [
     editingObject,
@@ -415,6 +451,7 @@ function AdminIntegrationsPage() {
     setSystemName('')
     setSourceType('POSTGRESQL')
     setSystemDescription('')
+    setSystemModule('')
     setEditorMode('create')
     setError(null)
   }
@@ -430,6 +467,7 @@ function AdminIntegrationsPage() {
     setSystemDescription(
       item.description ?? '',
     )
+    setSystemModule(item.module_code ?? '')
     setEditorMode('edit')
     setError(null)
   }
@@ -507,6 +545,8 @@ function AdminIntegrationsPage() {
             sourceType.trim(),
           description:
             nullable(systemDescription),
+          module_code:
+            systemModule,
         })
       } else if (
         editorMode === 'edit'
@@ -521,6 +561,8 @@ function AdminIntegrationsPage() {
               sourceType.trim(),
             description:
               nullable(systemDescription),
+            module_code:
+              systemModule,
           },
         )
       } else {
@@ -801,9 +843,12 @@ function AdminIntegrationsPage() {
       ? systemCode.trim() !== ''
         && systemName.trim() !== ''
         && sourceType.trim() !== ''
+        && systemModule !== ''
       : editingSystem !== null
+        && systemModule !== ''
         && (
-          systemName.trim() !== editingSystem.name
+          systemModule !== (editingSystem.module_code ?? '')
+          || systemName.trim() !== editingSystem.name
           || sourceType.trim() !== editingSystem.source_type
           || nullable(systemDescription)
             !== (editingSystem.description ?? null)
@@ -1042,6 +1087,42 @@ function AdminIntegrationsPage() {
                               </select>
                             </label>
 
+                            <label>
+                              <span>{t('sourceModule.label')}</span>
+                              <select
+                                required
+                                value={systemModule}
+                                title={t('sourceModule.hint')}
+                                onChange={
+                                  event =>
+                                    setSystemModule(
+                                      event.target.value,
+                                    )
+                                }
+                              >
+                                <option value="">{t('sourceModule.choose')}</option>
+                                {
+                                  systemModule !== ''
+                                  && !moduleOptions.some(item => item.module_code === systemModule)
+                                    ? (
+                                        <option value={systemModule}>
+                                          {systemModule} ({t('sourceModule.disabled')})
+                                        </option>
+                                      )
+                                    : null
+                                }
+                                {
+                                  moduleOptions.map(
+                                    item => (
+                                      <option key={item.module_code} value={item.module_code}>
+                                        {item.module_code} — {item.module_name}
+                                      </option>
+                                    ),
+                                  )
+                                }
+                              </select>
+                            </label>
+
                             <label className="wide">
                               <span><Trans i18nKey="batch.tr0223" /></span>
                               <textarea
@@ -1112,6 +1193,26 @@ function AdminIntegrationsPage() {
                         </div>
                       )
                     : (
+                        <>
+                        <div className="admin-integrations-module-filter">
+                          <label>
+                            <span>{t('sourceModule.filter')}</span>
+                            <select
+                              value={moduleFilter}
+                              onChange={event => setModuleFilter(event.target.value)}
+                            >
+                              <option value="">{t('sourceModule.all')}</option>
+                              {
+                                [...new Set(systems.map(item => item.module_code ?? ''))]
+                                  .filter(code => code !== '')
+                                  .sort()
+                                  .map(code => (
+                                    <option key={code} value={code}>{code}</option>
+                                  ))
+                              }
+                            </select>
+                          </label>
+                        </div>
                         <div className="data-table-wrapper">
                           <table className="data-table">
                             <thead>
@@ -1119,6 +1220,7 @@ function AdminIntegrationsPage() {
                                 <th><Trans i18nKey="batch.tr0093" /></th>
                                 <th><Trans i18nKey="batch.tr0092" /></th>
                                 <th><Trans i18nKey="batch.tr0185" /></th>
+                                <th>{t('sourceModule.column')}</th>
                                 <th><Trans i18nKey="batch.tr0206" /></th>
                                 <th><Trans i18nKey="batch.tr0036" /></th>
                                 <th><Trans i18nKey="batch.tr0072" /></th>
@@ -1128,7 +1230,9 @@ function AdminIntegrationsPage() {
 
                             <tbody>
                               {
-                                systems.map(
+                                systems
+                                  .filter(item => moduleFilter === '' || item.module_code === moduleFilter)
+                                  .map(
                                   item => {
                                     const key =
                                       `system:${item.source_system_id}`
@@ -1147,6 +1251,12 @@ function AdminIntegrationsPage() {
 
                                         <td>
                                           {item.source_type}
+                                        </td>
+
+                                        <td>
+                                          <span title={item.module_name ?? ''}>
+                                            {item.module_code ?? '—'}
+                                          </span>
                                         </td>
 
                                         <td>
@@ -1237,6 +1347,7 @@ function AdminIntegrationsPage() {
                             </tbody>
                           </table>
                         </div>
+                        </>
                       )
                 }
               </>

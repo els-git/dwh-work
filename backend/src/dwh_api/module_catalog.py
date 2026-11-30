@@ -168,6 +168,13 @@ def _raise_database_error(
             ),
         ) from exc
 
+    if "used by source systems" in lowered:
+        # I13-16 (package 039, M6): a module with source systems cannot be disabled
+        raise HTTPException(
+            status_code=409,
+            detail=message,
+        ) from exc
+
     if "module not found" in lowered:
         raise HTTPException(
             status_code=404,

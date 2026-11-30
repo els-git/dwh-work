@@ -718,5 +718,35 @@
       "label": "037",
       "expected": 5
     }
+  },
+  "039": {
+    "number": "039",
+    "owner": "dwh_admin",
+    "marker": "app.integration_source_system_set_module(text, bigint, text)",
+    "copy_db": "dwh_i13_16_039_test",
+    "check_expected": 6,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/039_source_system_module.sql",
+      "sha256": "4B5FF5B7CF0E02D7E24AD7CECCF6CA1DE6A57E63696A1A04AF6A144610B0AA4F"
+    },
+    "down": {
+      "path": "database/migrations/039_source_system_module.down.sql",
+      "sha256": "A933777FB993FB461D7FEE6309A2F5CF9FB96C368C734DFEF11C052A0BE89AC9"
+    },
+    "check": {
+      "path": "database/checks/039_source_system_module_check.sql",
+      "sha256": "53B285D96CB216D972A2E80E700FF88CA2AD6CD40378E65A0E51F14A999C8EFB"
+    },
+    "test": {
+      "path": "database/tests/039_source_system_module_test.sql",
+      "sha256": "4F45E0A79269810C8556EFB6AE685E793D65B2CFD5A5ECD6C5EF7A4EBAE79DD9"
+    },
+    "previous_check": {
+      "path": "database/checks/038_audit_schema_etl_privileges_check.sql",
+      "sha256": "4854F3D722CE8CAD7C90D9E2953D32E7CE073C7A34F5274ADFDEF35C61E7A17A",
+      "label": "038",
+      "expected": 6
+    }
   }
 }

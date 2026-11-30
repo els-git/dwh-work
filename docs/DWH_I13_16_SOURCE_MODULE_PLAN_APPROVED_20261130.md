@@ -42,3 +42,28 @@
 
 - Ограничение доступа по модулю (М5 = B).
 - Фильтр по модулю на экранах «Загрузки» и «Отчёты» — при желании отдельной задачей.
+
+## 6. Шаг 2 — опись на сервере (30.11.2026)
+
+- `meta.source_system`: 8 колонок, триггеров нет; владелец `dwh_admin`, `dwh_app`/`dwh_etl` — только `SELECT`.
+- Источников 8: активных 3 (`API`, `FILE`, `POSTGRESQL`), неактивных 5 — все получат `CDP` (М4).
+- Модуль один — `CDP` (`resource_id` 1); в `app.resource` есть `resource_name`, `is_system` и другие обязательные колонки.
+- Функции экрана `app.integration_source_system_create/_update/_list/_set_active` — `SECURITY DEFINER`, владелец `dwh_admin`; `_create` вставляет строку с явным списком колонок, поэтому новая колонка заполняется значением по умолчанию (М1).
+- Функция отключения модуля — `app.module_catalog_set_active(text, text, boolean)`; её текста нет в git, поэтому запрет М6 — триггер на `app.resource`, а не правка функции.
+
+## 7. Шаг 3 — песочница (30.11.2026)
+
+**Пакет 039** (`database/migrations/039_source_system_module.sql`, откат `.down.sql`, проверка `database/checks/039_source_system_module_check.sql`, тест `database/tests/039_source_system_module_test.sql`):
+- колонка `meta.source_system.module_resource_id` (`NOT NULL`, по умолчанию — номер `CDP`, внешний ключ на `app.resource`);
+- триггер `trg_source_system_module_check`: модуль источника — активный ресурс типа `MODULE` (`23514`);
+- триггер `trg_resource_module_in_use`: модуль с источниками нельзя отключить или сменить ему тип (`23503`, текст называет источники);
+- `app.integration_source_system_set_module` (сессия администратора интеграций, блокировка строки, событие `INTEGRATION_SOURCE_SYSTEM_MODULE_CHANGED` «было/стало»), `app.integration_source_system_modules`, `app.integration_module_options`; `EXECUTE` — только `dwh_app`;
+- откат отказывает, если есть источник вне `CDP` (выбор модуля был бы потерян).
+
+**E0 PASS:** фикстура `database/tests/fixtures/e0_app_audit_stub.sql` + `e0_039_source_module_stub.sql` (колонки `app.resource` и старые функции создания/изменения — по описи) → 039; проверка под `dwh_app` только на чтение 6/6, тест M01–M12, откат, повторное применение, отказ отката при источнике вне `CDP`.
+
+**API** (`backend/src/dwh_api/integration_admin.py`): `module_code` обязателен при создании и изменении исходной системы и ставится в той же транзакции (неизвестный модуль — 422, система не создаётся); список систем получает `module_code`/`module_name`; `GET /api/admin/integrations/module-options`. «Модули» (`module_catalog.py`): отказ отключить модуль с источниками — 409. Тесты `backend/tests/test_source_system_module.py`, всего 528 OK; сквозная проверка API на базе E0 — 5/5.
+
+**Интерфейс** (`AdminIntegrationsPage.tsx`): поле «Модуль» в форме (без выбора «Сохранить» недоступна), колонка «Модуль» и фильтр «Модуль» в списке систем; тексты ru/en/az. Сборка OK, ESLint 0/0, браузер на имитации API 9/9. Справка 1.25.0 (4.4, 5.1).
+
+**Далее:** шаг 4 — выпуск и E1 пакета 039 на копии `dwh_i13_16_039_test`.
