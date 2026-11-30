@@ -1,4 +1,5 @@
-"""Dispatcher of the DWH server (one pass per call): due object schedules become requests (I09, package 032), then
+"""Dispatcher of the DWH server (one pass per call): at license stage STOPPED nothing is started (I25, package 041);
+due object schedules become requests (I09, package 032), then
 an object run request (I08, package 015), otherwise a DM mart run request (I19, package 018). The old CRM queue etl.run_request and its tasks (VALIDATE_STG, TRANSFORM_ODS,
 REFRESH_MARTS, RUN_DQ) were removed in I18 (package 020): every source is loaded as objects.
 """
@@ -83,6 +84,51 @@ def fire_schedules(
     return created
 
 
+_LICENSE_NOTE: str | None = None
+
+
+def loads_stopped_by_license(
+    conn,
+) -> bool:
+    """I25 (package 041): True at stage STOPPED (28 days after the end of the license or of the trial).
+
+    Only new runs are not started: a load that is running finishes, schedules stay. Without package 041 or without
+    backend/src on the path (license_core) nothing is stopped. The stage is printed once when it changes.
+    """
+    global _LICENSE_NOTE
+
+    try:
+        from datetime import date
+
+        from dwh_api.license_core import LicenseError, compute_status, server_fingerprint
+
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regprocedure('etl.license_current()') IS NOT NULL")
+            if not cur.fetchone()[0]:
+                conn.commit()
+                return False
+            cur.execute("SELECT document, first_started_at FROM etl.license_current()")
+            row = cur.fetchone()
+        conn.commit()
+        try:
+            fingerprint = server_fingerprint()
+        except LicenseError:
+            fingerprint = None
+        status = compute_status(row[0] if row else None, row[1] if row else None, date.today(), fingerprint)
+    except Exception as exc:  # noqa: BLE001 - a license check failure never stops loads
+        conn.rollback()
+        note = f"WARNING: license was not checked: {type(exc).__name__}: {exc}"
+        if note != _LICENSE_NOTE:
+            print(note)
+            _LICENSE_NOTE = note
+        return False
+    note = f"LICENSE STAGE: {status.stage}"
+    if note != _LICENSE_NOTE:
+        print(note + (" - new loads are not started" if status.loads_stopped else ""))
+        _LICENSE_NOTE = note
+    return status.loads_stopped
+
+
 _MART_WORKER_WARNED = False
 
 
@@ -144,6 +190,12 @@ def main(
             raise RuntimeError(
                 "Dispatcher must run as dwh_etl"
             )
+
+        # I25: at stage STOPPED no schedule fires and no request is taken.
+        if loads_stopped_by_license(
+            conn,
+        ):
+            return
 
         # I09: due schedules become requests of the object queue first.
         fire_schedules(

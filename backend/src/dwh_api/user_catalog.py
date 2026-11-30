@@ -287,6 +287,13 @@ def _raise_database_error(
             detail=message,
         ) from exc
 
+    # I25 (package 041): the user limit of the license.
+    if "license_user_limit" in lowered:
+        raise HTTPException(
+            status_code=409,
+            detail=message,
+        ) from exc
+
     if "user does not exist" in lowered:
         raise HTTPException(
             status_code=404,

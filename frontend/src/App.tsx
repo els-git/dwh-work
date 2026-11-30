@@ -31,6 +31,7 @@ import ObjectSchedulesPanel from './ObjectSchedulesPanel'
 import AiAssistantPanel from './AiAssistantPanel'
 import ReportingPage from './ReportingPage'
 import ServerLoadBadge from './ServerLoadBadge'
+import LicenseBanner from './LicenseBanner'
 
 
 type PageKey =
@@ -991,6 +992,10 @@ function App() {
             : 'workspace'
         }
       >
+        {
+          // I25: license warning (administrators: every stage but OK; others: only locked stages)
+          <LicenseBanner administrator={isAdministrator} />
+        }
         {
           activePage === 'reporting'
             ? (

@@ -13,6 +13,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from dwh_api.config import get_api_config
 from dwh_api.db import connect_readonly
@@ -35,6 +36,7 @@ from dwh_api.audit_log_view import router as audit_log_router
 from dwh_api.api_source_admin import router as api_source_router
 from dwh_api.file_source_admin import router as file_source_router
 from dwh_api.admin_guide import router as admin_guide_router
+from dwh_api.license_admin import restriction_for as license_restriction_for, router as license_router
 from dwh_api.models import (
     ApiError,
     EtlError,
@@ -527,6 +529,30 @@ def etl_errors(
 # ============================================================
 
 
+# I25 (package 041): after the end of the license settings are locked; loads and reports keep working.
+# Registered before authorization_middleware, so it runs after it: only signed-in, permitted requests reach it.
+@app.middleware("http")
+async def license_middleware(
+    request: Request,
+    call_next,
+):
+    refusal = await run_in_threadpool(license_restriction_for, request.method, request.url.path)
+    if refusal is not None:
+        code, message = refusal
+        payload = ApiError(
+            error="license",
+            message=f"{code}: {message}",
+            request_id=str(uuid4()),
+            path=request.url.path,
+        )
+        return JSONResponse(
+            status_code=423,
+            content=payload.model_dump(mode="json"),
+            headers={"Cache-Control": "no-store"},
+        )
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def authorization_middleware(
     request: Request,
@@ -751,3 +777,4 @@ app.include_router(audit_log_router)  # I13-05: journals for administrators
 app.include_router(api_source_router)  # I11: API objects (HTTP request, cURL, credential, structure)
 app.include_router(file_source_router)  # I12: file objects (settings, check, structure, register)
 app.include_router(admin_guide_router)  # administrator guide (PDF) for administrators
+app.include_router(license_router)  # I25: license (status, Administration -> License)
