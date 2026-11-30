@@ -160,3 +160,37 @@ class FileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TitlesTest(unittest.TestCase):
+    """I22-04: titles of the published mart fields on the screen and in XLSX/PDF headers."""
+
+    def test_with_titles_and_label(self):
+        from dwh_api.mart_view import with_titles
+        cols = with_titles(COLUMNS, {"name": "Имя клиента"})
+        self.assertEqual([c.label for c in cols][:2], ["id", "Имя клиента"])
+        self.assertIsNone(cols[0].title)
+        self.assertEqual(cols[1].name, "name")
+
+    def test_page_answer_has_title(self):
+        from dwh_api.mart_view import _page_answer, with_titles
+        answer = _page_answer(1, with_titles(COLUMNS[:2], {"id": "Номер"}), 0, [], 1, ViewRequest())
+        self.assertEqual(answer["columns"][0], {"name": "id", "title": "Номер", "type": "bigint", "kind": "number"})
+        self.assertIsNone(answer["columns"][1]["title"])
+
+    def test_xlsx_header_uses_title(self):
+        from openpyxl import load_workbook
+        from dwh_api.mart_view import with_titles
+        cols = with_titles(COLUMNS[:2], {"name": "Имя клиента"})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.xlsx")
+            build_xlsx(iter([{"id": 1, "name": "A"}]), cols, "T", path)
+            ws = load_workbook(path).active
+            self.assertEqual([c.value for c in ws[1]], ["id", "Имя клиента"])
+
+    def test_field_titles_falls_back_on_error(self):
+        import psycopg
+        from unittest import mock
+        from dwh_api import mart_view
+        with mock.patch.object(mart_view, "connect_readonly", side_effect=psycopg.OperationalError("down")):
+            self.assertEqual(mart_view.field_titles("cdp_clients"), {})
