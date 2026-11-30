@@ -8,6 +8,15 @@ export interface IntegrationSourceSystem {
   created_at: string
   updated_at: string
   object_count: number
+  // I13-16: module of the source (package 039)
+  module_code: string | null
+  module_name: string | null
+}
+
+
+export interface IntegrationModuleOption {
+  module_code: string
+  module_name: string
 }
 
 
@@ -36,6 +45,7 @@ export interface SourceSystemCreatePayload {
   name: string
   source_type: string
   description: string | null
+  module_code: string
 }
 
 
@@ -43,6 +53,7 @@ export interface SourceSystemUpdatePayload {
   name: string
   source_type: string
   description: string | null
+  module_code: string
 }
 
 
@@ -132,6 +143,14 @@ export function getIntegrationSourceSystems():
 Promise<IntegrationSourceSystem[]> {
   return apiRequest<IntegrationSourceSystem[]>(
     '/api/admin/integrations/source-systems',
+  )
+}
+
+
+export function getIntegrationModuleOptions():
+Promise<IntegrationModuleOption[]> {
+  return apiRequest<IntegrationModuleOption[]>(
+    '/api/admin/integrations/module-options',
   )
 }
 

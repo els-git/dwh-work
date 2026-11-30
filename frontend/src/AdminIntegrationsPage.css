@@ -523,3 +523,16 @@
   font-size: 0.85rem;
   opacity: 0.85;
 }
+
+/* I13-16: filter of the source list by module */
+.admin-integrations-module-filter {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 8px;
+}
+
+.admin-integrations-module-filter label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

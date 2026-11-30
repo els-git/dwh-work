@@ -900,6 +900,15 @@ const resources = {
         "driftNone": "No schema drift: status READY",
         "error": "Error:"
       },
+      "sourceModule": {
+        "label": "Module",
+        "choose": "— choose a module —",
+        "column": "Module",
+        "filter": "Module",
+        "all": "All modules",
+        "hint": "Top-level group of the source. Any active module from Administration → Modules.",
+        "disabled": "disabled"
+      },
       "objectIdentity": {
         "checking": "Checking whether the object is used…",
         "editable": "The object is not used yet (no snapshot, mapping or loads): its schema and name can be changed, or the object can be deleted.",
@@ -2312,6 +2321,15 @@ const resources = {
         "driftNone": "Расхождений нет: статус READY",
         "error": "Ошибка:"
       },
+      "sourceModule": {
+        "label": "Модуль",
+        "choose": "— выберите модуль —",
+        "column": "Модуль",
+        "filter": "Модуль",
+        "all": "Все модули",
+        "hint": "Верхний уровень группировки источника. Любой активный модуль из «Администрирование → Модули».",
+        "disabled": "отключён"
+      },
       "objectIdentity": {
         "checking": "Проверка, используется ли объект…",
         "editable": "Объект ещё не используется (нет снимка, маппинга и загрузок): схему и имя можно изменить или удалить объект.",
@@ -3723,6 +3741,15 @@ const resources = {
         "driftFound": "Schema drift tapıldı: status DRIFT",
         "driftNone": "Fərq yoxdur: status READY",
         "error": "Xəta:"
+      },
+      "sourceModule": {
+        "label": "Modul",
+        "choose": "— modul seçin —",
+        "column": "Modul",
+        "filter": "Modul",
+        "all": "Bütün modullar",
+        "hint": "Mənbənin yuxarı səviyyəli qrupu. «İdarəetmə → Modullar» bölməsindən istənilən aktiv modul.",
+        "disabled": "söndürülüb"
       },
       "objectIdentity": {
         "checking": "Obyektin istifadə olunub-olunmadığı yoxlanılır…",
