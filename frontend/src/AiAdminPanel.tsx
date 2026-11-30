@@ -38,7 +38,25 @@ const EMPTY_EXAMPLE = { example_id: null as number | null, object_id: '', questi
 
 
 function AiAdminPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+
+  // I17-13: processing time of a request = finished_at - started_at (both written by the database)
+  const durationText = (startedAt: string, finishedAt: string | null): string => {
+    if (finishedAt === null) {
+      return t('aiAdmin.durationRunning')
+    }
+    const ms = Date.parse(finishedAt) - Date.parse(startedAt)
+    if (!Number.isFinite(ms) || ms < 0) {
+      return ''
+    }
+    const totalSeconds = ms / 1000
+    if (totalSeconds < 60) {
+      const digits = totalSeconds < 10 ? 1 : 0
+      return t('aiAdmin.seconds', { s: new Intl.NumberFormat(i18n.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(totalSeconds) })
+    }
+    const whole = Math.round(totalSeconds)
+    return t('aiAdmin.minutes', { m: Math.floor(whole / 60), s: whole % 60 })
+  }
   const [config, setConfig] = useState<AiConfig | null>(null)
   const [requests, setRequests] = useState<AiRequestLogRow[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -337,7 +355,7 @@ function AiAdminPanel() {
             <thead>
               <tr>
                 <th>№</th><th>{t('aiAdmin.time')}</th><th>{t('aiAdmin.user')}</th><th>{t('aiAdmin.kind')}</th>
-                <th>{t('aiAdmin.question')}</th><th>{t('aiAdmin.status')}</th><th>{t('aiAdmin.rows')}</th>
+                <th>{t('aiAdmin.question')}</th><th>{t('aiAdmin.status')}</th><th>{t('aiAdmin.duration')}</th><th>{t('aiAdmin.rows')}</th>
               </tr>
             </thead>
             <tbody>
@@ -349,6 +367,7 @@ function AiAdminPanel() {
                   <td>{item.request_kind}{item.image_attached ? ` + ${t('ai.screenshot')}` : ''}</td>
                   <td title={item.sql_text ?? ''}>{item.question}</td>
                   <td><code>{item.status}</code>{item.result_code ? <> <small>{item.result_code}</small></> : null}</td>
+                  <td className="ai-admin-duration">{durationText(item.started_at, item.finished_at)}</td>
                   <td>{item.row_count ?? ''}</td>
                 </tr>
               ))}
