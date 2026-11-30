@@ -440,6 +440,10 @@ const resources = {
         "time": "Time",
         "user": "User",
         "kind": "Kind",
+        "duration": "Processing time",
+        "durationRunning": "in progress",
+        "seconds": "{{s}} s",
+        "minutes": "{{m}} min {{s}} s",
         "rows": "Rows"
       },
       "fileSource": {
@@ -1861,6 +1865,10 @@ const resources = {
         "time": "Время",
         "user": "Пользователь",
         "kind": "Тип",
+        "duration": "Время обработки",
+        "durationRunning": "выполняется",
+        "seconds": "{{s}} с",
+        "minutes": "{{m}} мин {{s}} с",
         "rows": "Строк"
       },
       "fileSource": {
@@ -3282,6 +3290,10 @@ const resources = {
         "time": "Vaxt",
         "user": "İstifadəçi",
         "kind": "Növ",
+        "duration": "Emal müddəti",
+        "durationRunning": "icra olunur",
+        "seconds": "{{s}} san",
+        "minutes": "{{m}} dəq {{s}} san",
         "rows": "Sətir"
       },
       "fileSource": {

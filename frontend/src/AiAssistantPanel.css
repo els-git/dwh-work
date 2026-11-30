@@ -429,3 +429,9 @@
   align-self: flex-start;
   font-size: 12px;
 }
+
+/* I17-13: processing time column of the request log */
+.ai-admin-duration {
+  white-space: nowrap;
+  text-align: right;
+}
