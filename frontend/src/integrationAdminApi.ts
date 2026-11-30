@@ -1421,6 +1421,13 @@ export function saveFileConfig(sourceObjectId: number, config: FileConfigDocumen
   })
 }
 
+// I12-08: the root service dwh-folders creates /srv/dwh/files/<source code>; the answer comes when it exists.
+export function createFileFolder(sourceObjectId: number): Promise<{ folder: string, folder_exists: boolean }> {
+  return apiRequest<{ folder: string, folder_exists: boolean }>(fileObjectPath(sourceObjectId) + '/file-folder', {
+    method: 'POST',
+  })
+}
+
 export function checkFiles(sourceObjectId: number, config: FileConfigDocument | null): Promise<FileCheckResult> {
   return apiRequest<FileCheckResult>(fileObjectPath(sourceObjectId) + '/file-config/check', {
     method: 'POST', body: JSON.stringify({ config }),

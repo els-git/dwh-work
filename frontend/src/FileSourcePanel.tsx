@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 
 import {
   checkFiles,
+  createFileFolder,
   getFileConfig,
   getFileRegister,
   saveFileConfig,
@@ -150,6 +151,11 @@ function FileSourcePanel({ sourceObject, onStructureSaved }: FileSourcePanelProp
     return t('fileSource.checked', { files: result.files_total })
   })
 
+  const createFolder = () => act(async () => {
+    const result = await createFileFolder(objectId)
+    return t('fileSource.folderCreated', { folder: result.folder })
+  })
+
   const saveStructure = () => act(async () => {
     const result = await saveFileStructure(objectId, columns)
     onStructureSaved()
@@ -186,6 +192,16 @@ function FileSourcePanel({ sourceObject, onStructureSaved }: FileSourcePanelProp
         {' — '}
         {state.folder_exists ? t('fileSource.folderReady') : t('fileSource.folderMissing')}
         {' '}
+        {state.folder_exists
+          ? null
+          : (
+              <>
+                <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void createFolder()}>
+                  {busy ? t('fileSource.folderCreating') : t('fileSource.createFolder')}
+                </button>
+                {' '}
+              </>
+            )}
         <span className="loads-muted">{t('fileSource.maxSize', { mb: state.max_file_mb })}</span>
       </p>
 

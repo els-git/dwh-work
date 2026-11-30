@@ -458,7 +458,10 @@ const resources = {
         "noDraft": "No draft: saving the settings creates one from the published version.",
         "folder": "Folder on the DWH server:",
         "folderReady": "exists",
-        "folderMissing": "does not exist yet (the administrator of the server creates it)",
+        "folderMissing": "does not exist yet",
+        "createFolder": "Create folder",
+        "folderCreating": "Creating…",
+        "folderCreated": "Folder {{folder}} created",
         "maxSize": "File size limit {{mb}} MB.",
         "settingsTitle": "Files and the actuality date",
         "mask": "File name mask",
@@ -903,6 +906,9 @@ const resources = {
         "driftFound": "Schema drift found: status DRIFT",
         "driftNone": "No schema drift: status READY",
         "error": "Error:"
+      },
+      "adminGuide": {
+        "download": "Administrator guide (PDF)"
       },
       "sourceModule": {
         "label": "Module",
@@ -1883,7 +1889,10 @@ const resources = {
         "noDraft": "Черновика нет: при сохранении настроек он создаётся из опубликованной версии.",
         "folder": "Папка на сервере DWH:",
         "folderReady": "есть",
-        "folderMissing": "ещё не создана (её создаёт администратор сервера)",
+        "folderMissing": "ещё не создана",
+        "createFolder": "Создать папку",
+        "folderCreating": "Создаётся…",
+        "folderCreated": "Папка {{folder}} создана",
         "maxSize": "Предел размера файла {{mb}} МБ.",
         "settingsTitle": "Файлы и дата актуальности",
         "mask": "Маска имени файла",
@@ -2328,6 +2337,9 @@ const resources = {
         "driftFound": "Найден schema drift: статус DRIFT",
         "driftNone": "Расхождений нет: статус READY",
         "error": "Ошибка:"
+      },
+      "adminGuide": {
+        "download": "Инструкция администратора (PDF)"
       },
       "sourceModule": {
         "label": "Модуль",
@@ -3308,7 +3320,10 @@ const resources = {
         "noDraft": "Qaralama yoxdur: parametrlər saxlananda dərc olunmuş versiyadan yaradılır.",
         "folder": "DWH serverində qovluq:",
         "folderReady": "var",
-        "folderMissing": "hələ yaradılmayıb (server administratoru yaradır)",
+        "folderMissing": "hələ yaradılmayıb",
+        "createFolder": "Qovluq yarat",
+        "folderCreating": "Yaradılır…",
+        "folderCreated": "{{folder}} qovluğu yaradıldı",
         "maxSize": "Fayl ölçüsü həddi {{mb}} MB.",
         "settingsTitle": "Fayllar və aktuallıq tarixi",
         "mask": "Fayl adı maskası",
@@ -3753,6 +3768,9 @@ const resources = {
         "driftFound": "Schema drift tapıldı: status DRIFT",
         "driftNone": "Fərq yoxdur: status READY",
         "error": "Xəta:"
+      },
+      "adminGuide": {
+        "download": "Administrator təlimatı (PDF)"
       },
       "sourceModule": {
         "label": "Modul",

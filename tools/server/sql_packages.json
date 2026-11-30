@@ -748,5 +748,35 @@
       "label": "038",
       "expected": 6
     }
+  },
+  "040": {
+    "number": "040",
+    "owner": "dwh_admin",
+    "marker": "app.integration_file_folder_log(text, bigint, text, text)",
+    "copy_db": "dwh_i12_08_040_test",
+    "check_expected": 4,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/040_file_folder_log.sql",
+      "sha256": "D214821B1362195EB4587D3C6D9AB1B16143C38A19796EAEB73EF47391E8FA77"
+    },
+    "down": {
+      "path": "database/migrations/040_file_folder_log.down.sql",
+      "sha256": "8B35AD1B3AA271F463ECB0039572F780D826D8F83176FF79973FB004C37C2065"
+    },
+    "check": {
+      "path": "database/checks/040_file_folder_log_check.sql",
+      "sha256": "6705058285FEF1ABF1DDAC878E46D518857749A989E0B4BBB79D24B91EAEF4A7"
+    },
+    "test": {
+      "path": "database/tests/040_file_folder_log_test.sql",
+      "sha256": "362AF7DD0F4185632BB95DB34E5748A8C7B9813A1FD7D4077DB67B3782C55233"
+    },
+    "previous_check": {
+      "path": "database/checks/039_source_system_module_check.sql",
+      "sha256": "53B285D96CB216D972A2E80E700FF88CA2AD6CD40378E65A0E51F14A999C8EFB",
+      "label": "039",
+      "expected": 6
+    }
   }
 }

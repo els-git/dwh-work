@@ -132,3 +132,8 @@
     white-space: nowrap;
   }
 }
+/* administrator guide link in place of the section counter */
+.admin-guide-link {
+  text-decoration: none;
+  white-space: nowrap;
+}

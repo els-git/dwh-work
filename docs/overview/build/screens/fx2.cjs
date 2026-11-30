@@ -22,7 +22,7 @@ const role = (id, code, name, desc, u, p, r) => ({ role_id: id, role_code: code,
   assigned_user_count: u, permission_count: p, resource_count: r, can_manage: true });
 const roles = [role(1, 'DWH_ADMIN', 'Администратор DWH', 'Настройка источников, маппинга и витрин', 1, 12, 1), role(2, 'LOADS_OPERATOR', 'Оператор загрузок', 'Запуск объектов и разбор ошибок', 2, 5, 1),
   role(3, 'REPORTS_ANALYST', 'Аналитик отчётности', 'Витрины, отчёты, ИИ-помощник', 3, 4, 1), role(4, 'AUDIT', 'Аудит', 'Только просмотр отчётов и витрин', 1, 3, 1)];
-const src = (id, code, name, type, desc, cnt) => ({ source_system_id: id, code, name, source_type: type, description: desc, is_active: true, created_at: T(20000), updated_at: T(3000), object_count: cnt });
+const src = (id, code, name, type, desc, cnt) => ({ source_system_id: id, code, name, source_type: type, description: desc, is_active: true, created_at: T(20000), updated_at: T(3000), object_count: cnt, module_code: 'CDP', module_name: 'Хранилище данных' });
 const sources = [src(1, 'CRM_RETAIL', 'CRM розничного бизнеса', 'POSTGRESQL', 'Заявки и клиенты (только чтение)', 19), src(2, 'PROCESS_VIEWER', 'ProcessViewer', 'POSTGRESQL', 'Пользователи и журнал действий', 3),
   src(3, 'PV_API', 'ProcessViewer API', 'API', 'REST-сервис, JSON/XML', 2), src(4, 'PV_FILES', 'Файлы ProcessViewer', 'FILE', 'Файлы JSON/XML в папке сервера', 1)];
 const so = (id, sid, code, name, schema, obj, strat, wm, type) => ({ source_object_id: id, source_system_id: sid, source_system_code: code, source_system_name: name, source_schema: schema, source_object: obj,
@@ -91,7 +91,7 @@ const routes = {
   'GET /api/admin/access/roles': () => roles.map(r => ({ role_id: r.role_id, role_code: r.role_code, role_name: r.role_name, description: r.description, is_active: true, is_system: false, permission_count: r.permission_count, resource_count: 1, can_manage: true })),
   'GET /api/admin/access/roles/*': (u) => u.pathname.endsWith('/permissions') ? permRows
     : [{ resource_id: 1, resource_type: 'MODULE', resource_code: 'CDP', resource_name: 'Хранилище данных (CDP)', description: null, is_active: true, is_system: true, is_assigned: true, assigned_at: T(9000) }],
-  'GET /api/admin/integrations/source-systems': () => sources, 'GET /api/admin/integrations/source-objects': () => sobjs,
+  'GET /api/admin/integrations/source-systems': () => sources, 'GET /api/admin/integrations/module-options': () => [{ module_code: 'CDP', module_name: 'Хранилище данных' }, { module_code: 'HR', module_name: 'Кадры' }], 'GET /api/admin/integrations/source-objects': () => sobjs,
   'GET /api/admin/audit/filters': () => ({ event_types: ['AUTH', 'AUTH_SESSION', 'OBJECT_RUN', 'MART_PUBLISH', 'MART_VIEW', 'SECRET_READ', 'USER_UPDATED'], outcomes: ['SUCCESS', 'FAILURE'], entity_types: ['USER', 'SOURCE_OBJECT', 'DM_MART', 'SOURCE_SYSTEM'] }),
   'GET /api/admin/audit/events': () => ({ rows: events, has_more: true, next_before_id: 894 }),
   'GET /api/admin/audit/secret-operations': () => ({ rows: [['CREATE', 'ATTEMPT', 'PERMITTED_ATTEMPT', 'DWH_USER', 'e.asgarov', 9000], ['CREATE', 'OUTCOME', 'SUCCEEDED', 'DWH_USER', 'e.asgarov', 8999], ['READ', 'OUTCOME', 'SUCCEEDED', 'SERVICE', 'request #141', 40], ['READ', 'OUTCOME', 'SUCCEEDED', 'DWH_USER', 'e.asgarov', 60]]

@@ -8,6 +8,10 @@
                                                                          types of the newest file (no values)
   POST /api/admin/integrations/source-objects/{id}/file-config/structure save the columns as the object's snapshot
   GET  /api/admin/integrations/source-objects/{id}/files                 register of the files of the object
+  POST /api/admin/integrations/source-objects/{id}/file-folder           I12-08: create the folder of the source:
+                                                                         a request to the root service dwh-folders
+                                                                         (the API itself cannot write /srv); events
+                                                                         FILE_FOLDER_CREATE_REQUESTED / _CREATED (040)
 
 The database checks the session (app.integration_admin_session_user). Files are only read (F1): the folder is
 <DWH_FILE_ROOT>/<code of the source>, never a path from the request.
@@ -15,7 +19,10 @@ The database checks the session (app.integration_admin_session_user). Files are 
 
 from __future__ import annotations
 
+import os
+import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Path as PathParam, Query, Request
@@ -30,6 +37,18 @@ from dwh_api.api_source_admin import (STRUCTURE_TYPES, ProbeColumn, StructureBod
 router = APIRouter(prefix="/api/admin/integrations", tags=["Administration - Integrations"])
 
 CHECK_FILES = 20
+FOLDER_POLL_SECONDS = 0.5
+
+
+def folder_request_dir() -> Path:
+    return Path(os.environ.get("DWH_FOLDER_REQUEST_DIR") or "/var/lib/dwh/folder-requests")
+
+
+def folder_wait_seconds() -> float:
+    try:
+        return max(1.0, float(os.environ.get("DWH_FOLDER_WAIT_SECONDS") or 15))
+    except ValueError:
+        return 15.0
 
 
 def _file_error(exc: fg.FileSourceError) -> HTTPException:
@@ -83,6 +102,11 @@ class FileCheckResult(BaseModel):
     sample_file: str | None
     columns: list[ProbeColumn]
     type_choices: list[str]
+
+
+class FolderCreated(BaseModel):
+    folder: str
+    folder_exists: bool
 
 
 class RegisteredFile(BaseModel):
@@ -250,3 +274,52 @@ def get_files(request: Request, source_object_id: int = PathParam(ge=1),
               limit: int = Query(default=100, ge=1, le=1000)) -> list[RegisteredFile]:
     return _connect_and(request, lambda c, t, r: [RegisteredFile(**row) for row in registry(c, t, r, source_object_id,
                                                                                              limit)])
+
+
+def request_folder(code: str, requests: Path | None = None) -> None:
+    """Put the request (an empty file named by the source code) for the root service dwh-folders."""
+    if not fg.CODE.match(code or ""):
+        raise HTTPException(status_code=422, detail="FILE_FOLDER_INVALID: Source code cannot name a folder")
+    directory = requests or folder_request_dir()
+    directory.mkdir(mode=0o700, parents=False, exist_ok=True)
+    try:
+        fd = os.open(directory / code, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        os.close(fd)
+    except FileExistsError:
+        pass  # an earlier request is still waiting: the service handles it once
+
+
+def wait_folder(code: str, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while True:
+        if _folder_of(code)[1]:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(FOLDER_POLL_SECONDS)
+
+
+@router.post("/source-objects/{source_object_id}/file-folder", response_model=FolderCreated)
+def post_file_folder(request: Request, source_object_id: int = PathParam(ge=1)) -> FolderCreated:
+    def op(conn, token_hash, request_id):
+        code = config_state(conn, token_hash, request_id, source_object_id)["source_code"]
+        folder, exists = _folder_of(code)
+        if exists:
+            raise HTTPException(status_code=409, detail="FILE_FOLDER_EXISTS: The folder already exists")
+        # the event comes first: without package 040 nothing is requested
+        _execute(conn, request_id, "SELECT app.integration_file_folder_log(%s, %s, %s, %s) AS id",
+                 (token_hash, source_object_id, "REQUESTED", None))
+        seconds = folder_wait_seconds()
+        try:
+            request_folder(code)
+            created = wait_folder(code, seconds)
+            failure = None if created else (f"The folder did not appear within {seconds:g} s "
+                                            "(server log: journalctl -u dwh-folders)")
+        except OSError as exc:
+            created, failure = False, f"The request could not be written: {exc.strerror}"
+        _execute(conn, request_id, "SELECT app.integration_file_folder_log(%s, %s, %s, %s) AS id",
+                 (token_hash, source_object_id, "CREATED" if created else "FAILED", failure))
+        if not created:
+            raise HTTPException(status_code=422, detail=f"FILE_FOLDER_NOT_CREATED: {failure}")
+        return FolderCreated(folder=folder, folder_exists=True)
+    return _connect_and(request, op)

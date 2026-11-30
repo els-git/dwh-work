@@ -15,7 +15,7 @@
 | Снимки CRM ETL и рабочие файлы (`data/`, `runtime/` кода) | `/var/lib/dwh/data`, `/var/lib/dwh/runtime` — переживают обновления |
 | HTTPS-сертификат | `/etc/dwh/tls/dwh.crt`, `/etc/dwh/tls/dwh.key` |
 | Копии базы | `/backup/dwh` (`postgres`, `0700`) |
-| Службы | `dwh-api` (API на `127.0.0.1:8000`), `dwh-dispatcher` (заявки), таймер `dwh-backup` (копия в 02:30) |
+| Службы | `dwh-api` (API на `127.0.0.1:8000`), `dwh-dispatcher` (заявки), таймер `dwh-backup` (копия в 02:30), `dwh-folders.path` → `dwh-folders.service` (папки источников-файлов по кнопке «Создать папку», с выпуска `2026.11.92`; ставит и включает `dwh_update.py`; журнал — `sudo journalctl -u dwh-folders -n 20 --no-pager`) |
 | Вход пользователей | nginx: `https://<имя сервера>` (`/etc/nginx/sites-available/dwh.conf`, шаблон — `deploy/nginx/dwh.conf`) |
 
 ## 2. Пакет выпуска (ПК)
