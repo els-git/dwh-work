@@ -31,5 +31,8 @@ pre { background: #0f2238; color: #e6edf5; padding: 10px 12px; border-radius: 6p
 pre code { background: none; color: inherit; padding: 0; }
 hr { border: 0; border-top: 1px solid #d6dbe3; margin: 10px 0; }
 li { margin: 2px 0; }
+img { width: 100%; border: 1px solid #c9d1dc; border-radius: 6px; margin: 6px 0 10px; page-break-inside: avoid; }
+blockquote { border-left: 4px solid #e8892f; background: #fff6ec; margin: 8px 0; padding: 6px 12px; }
+h2 { page-break-before: auto; }
 """
 pathlib.Path(out_html).write_text(f"<!doctype html><html lang=ru><head><meta charset=utf-8><style>{css}</style></head><body>{body}</body></html>", encoding='utf-8')
