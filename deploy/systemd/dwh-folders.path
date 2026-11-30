@@ -1,0 +1,11 @@
+# I12-08: starts dwh-folders.service when the DWH API puts a folder request into /var/lib/dwh/folder-requests
+# (the API creates that folder itself, owner dwh, mode 0700).
+[Unit]
+Description=DWH folder requests of file sources
+
+[Path]
+DirectoryNotEmpty=/var/lib/dwh/folder-requests
+Unit=dwh-folders.service
+
+[Install]
+WantedBy=multi-user.target

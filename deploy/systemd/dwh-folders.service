@@ -1,0 +1,20 @@
+# I12-08: creates /srv/dwh/files/<source code> (root:dwh 0750) for each request of the DWH API, then removes the
+# request. Started only by dwh-folders.path; results: journalctl -u dwh-folders.
+[Unit]
+Description=DWH folders of file sources
+ConditionPathIsDirectory=/var/lib/dwh/folder-requests
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 -I /opt/dwh/current/src/tools/server/dwh_make_folders.py
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ReadWritePaths=/var/lib/dwh/folder-requests -/srv/dwh/files

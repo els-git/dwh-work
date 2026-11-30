@@ -226,11 +226,14 @@ function AdminPage() {
           </div>
         </div>
 
-        <span className="badge badge-accent">
-          {
-            availableSections.length
-          } SECTIONS
-        </span>
+        {/* Administrator guide of the installed release (PDF, administrators only); replaces the section counter. */}
+        <a
+          className="admin-secondary-button admin-guide-link"
+          href="/api/admin/admin-guide"
+          download="DWH_ADMIN_GUIDE.pdf"
+        >
+          <Trans i18nKey="adminGuide.download" />
+        </a>
       </div>
 
       <nav className="admin-shell-nav">

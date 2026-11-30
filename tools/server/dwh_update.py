@@ -39,7 +39,8 @@ from pathlib import Path, PurePosixPath
 FORMAT = "DWH-RELEASE-1"
 VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,39}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
-UNITS = ("dwh-api.service", "dwh-dispatcher.service", "dwh-backup.service", "dwh-backup.timer")
+UNITS = ("dwh-api.service", "dwh-dispatcher.service", "dwh-backup.service", "dwh-backup.timer",
+         "dwh-folders.service", "dwh-folders.path")
 SERVICES_STOP_ORDER = ("dwh-dispatcher.service", "dwh-api.service")
 SERVICES_START_ORDER = ("dwh-api.service", "dwh-dispatcher.service")
 
@@ -243,6 +244,9 @@ def restart_on(settings: Settings, release: Path) -> tuple[bool, str]:
     for service in SERVICES_START_ORDER:
         settings.run(["systemctl", "enable", "--now", service])
     settings.run(["systemctl", "enable", "--now", "dwh-backup.timer"])
+    # I12-08: folder requests of file sources (the unit exists from release 2026.11.92)
+    if (settings.unit_dir / "dwh-folders.path").is_file():
+        settings.run(["systemctl", "enable", "--now", "dwh-folders.path"])
     return healthy(settings)
 
 
