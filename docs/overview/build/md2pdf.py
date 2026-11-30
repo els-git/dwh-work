@@ -14,7 +14,22 @@ def prep(text):
             if line.startswith('**') and prev.startswith('**'): out.append('')
         out.append(line); prev = line
     return '\n'.join(out)
-body = markdown.markdown(prep(pathlib.Path(src).read_text(encoding='utf-8')), extensions=['tables', 'fenced_code', 'sane_lists'])
+def gh_slug(value, separator='-'):
+    # якорь как у GitHub: строчные буквы, без знаков препинания, пробел -> «-»
+    value = re.sub(r'[^\w\- ]', '', value.strip().lower())
+    return value.replace(' ', separator)
+from markdown.extensions.toc import TocExtension
+body = markdown.markdown(prep(pathlib.Path(src).read_text(encoding='utf-8')), extensions=['tables', 'fenced_code', 'sane_lists', TocExtension(slugify=gh_slug)])
+# В PDF имена якорей должны быть короткими латинскими (кириллица в имени
+# превышает предел длины имени PDF, и просмотрщики не переходят по ссылке).
+import urllib.parse
+anchors = {}
+for i, m in enumerate(re.finditer(r'<h[1-6] id="([^"]+)"', body)):
+    anchors[m.group(1)] = 'h%d' % (i + 1)
+for old, new in anchors.items():
+    body = body.replace('id="%s"' % old, 'id="%s"' % new)
+    for ref in (old, urllib.parse.quote(old)):
+        body = body.replace('href="#%s"' % ref, 'href="#%s"' % new)
 css = """
 @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
 body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #1d2433; }
