@@ -239,7 +239,7 @@ function MartViewPanel() {
                             const ops = OPS[next?.kind ?? 'text']
                             setFilter(index, { column: e.target.value, op: ops.includes(f.op) ? f.op : ops[0] })
                           }}>
-                            {page.columns.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                            {page.columns.map(c => <option key={c.name} value={c.name}>{c.title ?? c.name}</option>)}
                           </select>
                           <select value={f.op} onChange={e => setFilter(index, { op: e.target.value as MartFilterOp })}>
                             {OPS[kind].map(op => <option key={op} value={op}>{t(`martView.op.${op}`)}</option>)}
@@ -286,8 +286,8 @@ function MartViewPanel() {
                       <thead>
                         <tr>
                           {page.columns.map(c => (
-                            <th key={c.name} className="mart-sortable" title={c.type} onClick={() => sortBy(c)}>
-                              {c.name}{page.sort?.column === c.name ? (page.sort.desc ? ' ▼' : ' ▲') : ''}
+                            <th key={c.name} className="mart-sortable" title={c.title ? `${c.name} · ${c.type}` : c.type} onClick={() => sortBy(c)}>
+                              {c.title ?? c.name}{page.sort?.column === c.name ? (page.sort.desc ? ' ▼' : ' ▲') : ''}
                             </th>
                           ))}
                         </tr>

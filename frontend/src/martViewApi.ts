@@ -29,6 +29,8 @@ export interface MartSort {
 
 export interface MartColumn {
   name: string
+  // Title of the mart field set in the builder (I22-04); null when not set.
+  title: string | null
   type: string
   kind: MartColumnKind
 }

@@ -12,6 +12,9 @@ V4  Export CSV / XLSX up to 1 000 000 rows, PDF up to 5 000 rows; more rows -> n
     the number of rows, the limit and what to do (plan, section 3.1).
 V5  Every opening (filters and sort) and every export is a row MART_VIEW of app.ai_request_log, without rows.
     Further pages reuse the row of the opening; their filters and sort are read back from the database.
+I22-04  Column titles of the published mart version (meta.dm_mart_field.title, set in the builder or for a SQL
+    mart) are shown on the screen and used as headers of XLSX and PDF; CSV keeps the technical names. Titles are
+    read as dwh_app read-only after the access check; if they cannot be read, the technical names are shown.
 """
 from __future__ import annotations
 
@@ -20,7 +23,7 @@ import io
 import os
 import tempfile
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, Iterator, Literal
@@ -83,6 +86,11 @@ class Column:
     name: str
     type: str       # format_type(), from pg_catalog, used in casts
     kind: str       # number | date | boolean | text
+    title: str | None = None   # title of the published mart field (I22-04), None when not set
+
+    @property
+    def label(self) -> str:
+        return self.title or self.name
 
 
 class MartViewError(Exception):
@@ -157,6 +165,28 @@ def read_columns(cur, schema: str, table: str) -> list[Column]:
         "WHERE a.attrelid = to_regclass(format('%%I.%%I', %s::text, %s::text)) AND a.attnum > 0 AND NOT a.attisdropped "
         "ORDER BY a.attnum", (schema, table))
     return [Column(r["name"], r["type"], column_kind(r["type"], r["category"])) for r in cur.fetchall()]
+
+
+def field_titles(table: str) -> dict[str, str]:
+    """Titles of the fields of the published version of mart dm.<table>; {} when there are none or on any error."""
+    try:
+        with closing(connect_readonly(config)) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT f.field_name, f.title FROM meta.dm_mart m "
+                        "JOIN meta.dm_mart_version v ON v.mart_id = m.mart_id AND v.status = 'PUBLISHED' "
+                        "JOIN meta.dm_mart_field f ON f.version_id = v.version_id "
+                        "WHERE m.mart_code = %s AND nullif(btrim(coalesce(f.title, '')), '') IS NOT NULL", (table,))
+                    return {r["field_name"]: r["title"].strip() for r in cur.fetchall()}
+            finally:
+                conn.rollback()
+    except psycopg.Error:
+        return {}
+
+
+def with_titles(columns: list[Column], titles: dict[str, str]) -> list[Column]:
+    return [replace(c, title=titles.get(c.name)) for c in columns]
 
 
 def _escape_like(value: str) -> str:
@@ -325,7 +355,7 @@ def _page(conn, schema: str, table: str, payload: ViewRequest, page: int) -> tup
 def _page_answer(view_id: int, columns: list[Column], total: int, rows: list[dict], page: int,
                  payload: ViewRequest) -> dict:
     return {"view_id": view_id, "page": page, "page_size": PAGE_SIZE, "total": total,
-            "columns": [{"name": c.name, "type": c.type, "kind": c.kind} for c in columns],
+            "columns": [{"name": c.name, "title": c.title, "type": c.type, "kind": c.kind} for c in columns],
             "rows": rows, "filters": [f.model_dump() for f in payload.filters],
             "sort": payload.sort.model_dump() if payload.sort else None, "export_limits": EXPORT_LIMITS}
 
@@ -369,6 +399,7 @@ def open_view(object_id: int, payload: ViewRequest, request: Request) -> dict:
             raise _refusal(user) from exc
         raise HTTPException(status_code=500, detail=_db_message(exc)) from exc
     _finish(token_hash, view_id, "OK" if total else "NO_DATA", None, total, None)
+    columns = with_titles(columns, field_titles(begun["object_name"]))
     return _page_answer(view_id, columns, total, rows, 1, payload)
 
 
@@ -398,6 +429,7 @@ def view_page(view_id: int, payload: PageRequest, request: Request) -> dict:
         if user:
             raise _refusal(user) from exc
         raise HTTPException(status_code=500, detail=_db_message(exc)) from exc
+    columns = with_titles(columns, field_titles(cont["object_name"]))
     return _page_answer(view_id, columns, total, rows, payload.page, view)
 
 
@@ -440,7 +472,7 @@ def build_xlsx(rows: Iterator[dict], columns: list[Column], title: str, path: st
                          .replace("*", "_").replace("?", "_").replace("[", "_").replace("]", "_"))
     header = []
     for c in columns:
-        cell = WriteOnlyCell(ws, value=c.name)
+        cell = WriteOnlyCell(ws, value=c.label)
         cell.font = Font(bold=True)
         header.append(cell)
     ws.append(header)
@@ -509,7 +541,7 @@ def build_pdf(rows: list[dict], columns: list[Column], title: str, filters_text:
             story.append(Paragraph(f"{n + 1} / {len(groups)}", small))
         col_width = width / len(cols)
         room = col_width - 2 * PDF_CELL_PADDING
-        data = [[fit(c.name, bold, room) for c in cols]] + [[cut(r[c.name], room) for c in cols] for r in rows]
+        data = [[fit(c.label, bold, room) for c in cols]] + [[cut(r[c.name], room) for c in cols] for r in rows]
         table = LongTable(data, repeatRows=1, colWidths=[col_width] * len(cols))
         table.setStyle(TableStyle([
             ("FONTNAME", (0, 0), (-1, -1), regular), ("FONTNAME", (0, 0), (-1, 0), bold),
@@ -555,6 +587,8 @@ def export(object_id: int, payload: ExportRequest, request: Request):
             count_sql, select, params = select_sql(schema, table, columns, payload)
             cur.execute(count_sql, params)
             total = int(cur.fetchone()["n"])
+        if fmt != "CSV":
+            columns = with_titles(columns, field_titles(table))
         if total > EXPORT_LIMITS[fmt]:
             raise too_many_rows(fmt, total, title)
 
