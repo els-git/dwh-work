@@ -1,4 +1,4 @@
--- I13-16 step 2: read-only inventory for "module of a source" (plan docs/DWH_I13_16_SOURCE_MODULE_PLAN_DRAFT_20261130.md).
+-- I13-16 step 2: read-only inventory for "module of a source" (plan docs/DWH_I13_16_SOURCE_MODULE_PLAN_APPROVED_20261130.md).
 -- Run on the server as postgres in a read-only transaction (the source functions are not in git; dwh_app cannot
 -- read app.resource):
 --   sudo runuser -u postgres -- psql -X -d dwh -v ON_ERROR_STOP=1 -f /opt/dwh/current/src/database/diagnostics/i13_16_source_module_inventory.sql
