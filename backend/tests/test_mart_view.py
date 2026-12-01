@@ -121,11 +121,58 @@ class FileTest(unittest.TestCase):
         try:
             self.assertEqual(build_xlsx(iter(ROWS), COLUMNS, "Клиенты: [тест]", handle.name), 30)
             sheet = load_workbook(handle.name).active
-            self.assertEqual([c.value for c in sheet[1]], [c.name for c in COLUMNS])
-            self.assertEqual(sheet.max_row, 31)
-            self.assertEqual(sheet["B2"].value, "Имя 0")
+            self.assertEqual([c.value for c in sheet[4]], [c.name for c in COLUMNS])
+            self.assertEqual(sheet.max_row, 34)
+            self.assertEqual(sheet["B5"].value, "Имя 0")
+            self.assertEqual(sheet["A1"].value, "Клиенты: [тест]")
         finally:
             os.unlink(handle.name)
+
+    def test_xlsx_styled(self):
+        """I22-05: title, subtitle, Excel table, frozen header, widths and formats by type."""
+        from openpyxl import load_workbook
+        cols = [Column("id", "bigint", "number"), Column("credit_amount", "numeric(12,2)", "number"),
+                Column("day", "date", "date"), Column("dm_loaded_at", "timestamp with time zone", "date"),
+                Column("note", "text", "text", "Примечание"), Column("note2", "text", "text", "примечание")]
+        rows = [{"id": 54615, "credit_amount": Decimal("3600.00"), "day": date(2026, 12, 1),
+                 "dm_loaded_at": datetime(2026, 12, 1, 12, 22, 9, tzinfo=timezone.utc), "note": "x" * 100,
+                 "note2": None}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.xlsx")
+            self.assertEqual(build_xlsx(iter(rows), cols, "Tool testing (dm.applications_v2)", path,
+                                        "01.12.2026 12:58 · 1 · id = 54615"), 1)
+            wb = load_workbook(path)
+            ws = wb.active
+            self.assertEqual(ws.title, "Tool testing")
+            self.assertEqual(ws["A1"].value, "Tool testing (dm.applications_v2)")
+            self.assertTrue(ws["A1"].font.b)
+            self.assertTrue(ws["A4"].font.b)
+            self.assertEqual(ws["A4"].fill.fgColor.rgb, "004472C4")
+            self.assertEqual(ws["A2"].value, "01.12.2026 12:58 · 1 · id = 54615")
+            self.assertEqual(ws.freeze_panes, "A5")
+            self.assertEqual(list(ws.tables), ["mart_data"])
+            table = ws.tables["mart_data"]
+            self.assertEqual(table.ref, "A4:F5")
+            self.assertEqual(table.tableStyleInfo.name, "TableStyleMedium2")
+            self.assertEqual([c.name for c in table.tableColumns], [c.value for c in ws[4]])
+            self.assertEqual(table.autoFilter.ref, "A4:F5")
+            self.assertEqual([c.value for c in ws[4]], ["id", "credit_amount", "day", "dm_loaded_at", "Примечание",
+                                                        "примечание (2)"])
+            self.assertEqual(ws["A5"].number_format, "0")
+            self.assertEqual(ws["B5"].number_format, "#,##0.00")
+            self.assertEqual(ws["C5"].number_format, "DD.MM.YYYY")
+            self.assertEqual(ws["D5"].number_format, "DD.MM.YYYY HH:MM")
+            self.assertIsNone(ws["D5"].value.tzinfo)
+            self.assertEqual(ws.column_dimensions["E"].width, 60)
+            self.assertGreaterEqual(ws.column_dimensions["D"].width, 18)
+
+    def test_xlsx_empty(self):
+        from openpyxl import load_workbook
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.xlsx")
+            self.assertEqual(build_xlsx(iter([]), COLUMNS, "T", path), 0)
+            ws = load_workbook(path).active
+            self.assertEqual(ws.tables["mart_data"].ref, "A4:E5")
 
     def test_pdf_wide_mart(self):
         wide = [Column(f"c{i}", "text", "text") for i in range(25)]
@@ -186,7 +233,7 @@ class TitlesTest(unittest.TestCase):
             path = os.path.join(tmp, "t.xlsx")
             build_xlsx(iter([{"id": 1, "name": "A"}]), cols, "T", path)
             ws = load_workbook(path).active
-            self.assertEqual([c.value for c in ws[1]], ["id", "Имя клиента"])
+            self.assertEqual([c.value for c in ws[4]], ["id", "Имя клиента"])
 
     def test_field_titles_falls_back_on_error(self):
         import psycopg

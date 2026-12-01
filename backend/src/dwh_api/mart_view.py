@@ -22,6 +22,7 @@ import csv
 import io
 import os
 import tempfile
+import warnings
 from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time
@@ -462,24 +463,111 @@ def _csv_stream(conn, select: str, params: list[Any], columns: list[Column], on_
         conn.close()
 
 
-def build_xlsx(rows: Iterator[dict], columns: list[Column], title: str, path: str) -> int:
+XLSX_HEADER_ROW = 4          # I22-05: title, subtitle, empty row, then the table
+XLSX_WIDTH_SAMPLE = 500      # rows read ahead to size the columns
+XLSX_MIN_WIDTH, XLSX_MAX_WIDTH = 8, 60
+
+
+def xlsx_number_format(column: Column) -> str | None:
+    """Cell format by the database type of the column (I22-05); None keeps the default."""
+    t = column.type.lower()
+    if t in ("smallint", "integer", "bigint"):
+        return "0"
+    if t.startswith(("numeric", "decimal", "real", "double precision", "money")):
+        return "#,##0.00"
+    if t == "date":
+        return "DD.MM.YYYY"
+    if t.startswith("timestamp"):
+        return "DD.MM.YYYY HH:MM"
+    if t.startswith("time"):
+        return "HH:MM:SS"
+    return None
+
+
+def _xlsx_shown(value: Any, number_format: str | None) -> str:
+    """Approximate text of a cell as Excel shows it, for the column width."""
+    if value is None:
+        return ""
+    if number_format == "#,##0.00" and isinstance(value, (int, float, Decimal)):
+        return f"{value:,.2f}"
+    if isinstance(value, datetime):
+        return value.strftime("%d.%m.%Y %H:%M")
+    if isinstance(value, date):
+        return value.strftime("%d.%m.%Y")
+    return str(value)
+
+
+def _unique_labels(columns: list[Column]) -> list[str]:
+    """Headers of an Excel table must be unique, non-empty text."""
+    seen: dict[str, int] = {}
+    out = []
+    for c in columns:
+        label = (c.label or c.name).strip() or c.name
+        key = label.lower()
+        seen[key] = seen.get(key, 0) + 1
+        out.append(label if seen[key] == 1 else f"{label} ({seen[key]})")
+    return out
+
+
+def build_xlsx(rows: Iterator[dict], columns: list[Column], title: str, path: str, subtitle: str = "") -> int:
+    """I22-05: a styled sheet like the PDF -- title and subtitle (time, rows, filters), the data as an Excel table
+    (header, banded rows, filter buttons), column widths by content, frozen header, formats by column type.
+    Written in write-only mode (streams up to EXPORT_LIMITS["XLSX"] rows)."""
+    from itertools import chain, islice
+
     from openpyxl import Workbook
     from openpyxl.cell import WriteOnlyCell
-    from openpyxl.styles import Font
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.filters import AutoFilter
+    from openpyxl.worksheet.table import Table, TableColumn, TableStyleInfo
 
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet(title=(title or "mart")[:31].replace("/", "_").replace("\\", "_").replace(":", "_")
+    sheet = (title or "mart").rsplit(" (", 1)[0] or "mart"
+    ws = wb.create_sheet(title=sheet[:31].replace("/", "_").replace("\\", "_").replace(":", "_")
                          .replace("*", "_").replace("?", "_").replace("[", "_").replace("]", "_"))
-    header = []
-    for c in columns:
-        cell = WriteOnlyCell(ws, value=c.label)
-        cell.font = Font(bold=True)
-        header.append(cell)
-    ws.append(header)
+    formats = [xlsx_number_format(c) for c in columns]
+    labels = _unique_labels(columns)
+    head = list(islice(rows, XLSX_WIDTH_SAMPLE))
+    for n, c in enumerate(columns, start=1):
+        width = round(len(labels[n - 1]) * 1.2) + 4   # bold header text and the filter button
+        for r in head:
+            width = max(width, len(_xlsx_shown(excel_value(r[c.name]), formats[n - 1])) + 2)
+        ws.column_dimensions[get_column_letter(n)].width = max(XLSX_MIN_WIDTH, min(XLSX_MAX_WIDTH, width))
+    ws.freeze_panes = f"A{XLSX_HEADER_ROW + 1}"
+
+    def cell(value: Any, **style: Any) -> WriteOnlyCell:
+        c = WriteOnlyCell(ws, value=value)
+        for k, v in style.items():
+            setattr(c, k, v)
+        return c
+
+    ws.append([cell(title or "mart", font=Font(bold=True, size=14))])
+    ws.append([cell(subtitle, font=Font(size=9, color="5A6B7D"))] if subtitle else [])
+    ws.append([])
+    edge = Side(style="thin", color="9AA7B5")
+    ws.append([cell(label, font=Font(bold=True, color="FFFFFF"), fill=PatternFill("solid", fgColor="4472C4"),
+                    border=Border(left=edge, right=edge, top=edge, bottom=edge),
+                    alignment=Alignment(vertical="center")) for label in labels])
     count = 0
-    for row in rows:
-        ws.append([excel_value(row[c.name]) for c in columns])
+    for row in chain(head, rows):
+        values = []
+        for c, fmt in zip(columns, formats):
+            value = excel_value(row[c.name])
+            values.append(cell(value, number_format=fmt) if fmt and value is not None else value)
+        ws.append(values)
         count += 1
+    last = XLSX_HEADER_ROW + max(count, 1)
+    if count == 0:
+        ws.append([None] * len(columns))   # an Excel table needs at least one data row
+    ref = f"A{XLSX_HEADER_ROW}:{get_column_letter(len(columns))}{last}"
+    table = Table(displayName="mart_data", ref=ref, autoFilter=AutoFilter(ref=ref),
+                  tableColumns=[TableColumn(id=n, name=label) for n, label in enumerate(labels, start=1)])
+    table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True, showColumnStripes=False,
+                                          showFirstColumn=False, showLastColumn=False)
+    with warnings.catch_warnings():   # the columns are given above; openpyxl warns in write-only mode anyway
+        warnings.simplefilter("ignore", UserWarning)
+        ws.add_table(table)
     wb.save(path)
     return count
 
@@ -612,7 +700,9 @@ def export(object_id: int, payload: ExportRequest, request: Request):
             handle = tempfile.NamedTemporaryFile(prefix="dwh_mart_", suffix=".xlsx", delete=False)
             handle.close()
             try:
-                count = build_xlsx(iter(cur), columns, title, handle.name)
+                subtitle = (f"{datetime.now().strftime('%d.%m.%Y %H:%M')} · {total}"
+                            + (f" · {filters_text(payload)}" if filters_text(payload) else ""))
+                count = build_xlsx(iter(cur), columns, f"{title} ({schema}.{table})", handle.name, subtitle)
             except Exception:
                 os.unlink(handle.name)
                 raise
