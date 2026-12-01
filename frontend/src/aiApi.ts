@@ -251,3 +251,77 @@ export const saveReport = (requestId: number, folderId: number, title: string) =
 export const deleteSavedReport = (reportId: number) => post<{ deleted: boolean }>(`${SAVED}/reports/${reportId}/delete`, {})
 
 export const runSavedReport = (reportId: number) => post<AiReportAnswer>(`${SAVED}/reports/${reportId}/run`, {})
+
+// I27: charts of saved reports. Settings are kept by the database with the report; data is computed by the server
+// from the report query with the rights of the viewer.
+export type ChartType = 'BAR' | 'HBAR' | 'LINE' | 'AREA' | 'PIE' | 'DONUT' | 'KPI'
+export type ChartAgg = 'COUNT' | 'SUM' | 'AVG' | 'MIN' | 'MAX'
+export type ChartDateStep = 'DAY' | 'WEEK' | 'MONTH' | 'QUARTER' | 'YEAR'
+export type ChartLayout = 'STACK' | 'ROW'
+
+export interface ChartPanel {
+  type: ChartType
+  title?: string
+  x?: string
+  date_step?: ChartDateStep
+  series?: string
+  stacked?: boolean
+  agg: ChartAgg
+  measure?: string
+  link?: boolean
+}
+
+export interface ChartSettings {
+  report_id: number
+  layout: ChartLayout | null
+  panels: ChartPanel[] | null
+  can_edit: boolean
+  updated_at: string | null
+}
+
+export interface ChartField {
+  name: string
+  kind: 'number' | 'date' | 'timestamp' | 'text'
+}
+
+export interface ChartData {
+  type: ChartType
+  value?: number | null
+  x_kind?: string
+  date_step?: ChartDateStep | null
+  categories: (string | null)[]
+  series: { name: string | null, values: (number | null)[] }[]
+  truncated: boolean
+  others: number
+}
+
+export interface ChartAnswer {
+  status: 'OK' | 'DENIED' | 'REFUSED' | 'ERROR'
+  code?: string
+  message?: string
+  data?: ChartData
+  fields?: ChartField[]
+}
+
+// The clicked point of the first panel; null values mean an empty value of the report.
+export interface ChartFilter {
+  x: string | null
+  series: string | null
+  has_series: boolean
+}
+
+export const getReportCharts = (reportId: number) => request<ChartSettings>(`${SAVED}/reports/${reportId}/charts`)
+
+export const saveReportCharts = (reportId: number, layout: ChartLayout, panels: ChartPanel[]) =>
+  post<ChartSettings>(`${SAVED}/reports/${reportId}/charts`, { layout, panels })
+
+export const deleteReportCharts = (reportId: number) =>
+  post<{ deleted: boolean }>(`${SAVED}/reports/${reportId}/charts/delete`, {})
+
+export const getChartFields = (reportId: number) => request<ChartAnswer>(`${SAVED}/reports/${reportId}/chart-fields`)
+
+export const getChartData = (reportId: number, panelNo: number, filter: ChartFilter | null, signal?: AbortSignal) =>
+  post<ChartAnswer>(`${SAVED}/reports/${reportId}/charts/${panelNo}/data`, filter ? { filter } : {}, signal)
+
+export const previewChart = (reportId: number, panel: ChartPanel, signal?: AbortSignal) =>
+  post<ChartAnswer>(`${SAVED}/reports/${reportId}/chart-preview`, { panel }, signal)
