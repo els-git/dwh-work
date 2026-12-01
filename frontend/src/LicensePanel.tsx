@@ -102,7 +102,7 @@ function LicensePanel() {
             {state.next_stage && state.next_stage_date ? (
               <>
                 <dt>{t('license.nextStage')}</dt>
-                <dd>{t(`license.stage.${state.next_stage}`)} — {state.next_stage_date}</dd>
+                <dd>{t(`license.next.${state.next_stage}`, { date: state.next_stage_date })}</dd>
               </>
             ) : null}
             {state.counted_users !== null ? (
