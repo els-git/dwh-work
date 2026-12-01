@@ -1581,8 +1581,8 @@
 /* ----------------------------------------------------------
    Reporting owns the workspace scroll model.
 
-   The workspace itself does NOT scroll.
-   Only the report list below the header can scroll.
+   The workspace is one screen high and scrolls itself
+   (saved reports with charts and marts are longer than a screen).
    ---------------------------------------------------------- */
 
 .workspace-reporting {
@@ -1591,7 +1591,8 @@
 
   box-sizing: border-box;
 
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 
   background: #061d2e;
 }
