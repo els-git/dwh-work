@@ -140,7 +140,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
           return
         }
         if (answer.status !== 'OK' || !answer.fields) {
-          setError(answer.status === 'DENIED' ? t('ai.denied') : answer.message ?? answer.code ?? '')
+          setError(answer.status === 'DENIED' ? t('savedReports.unavailable') : answer.message ?? answer.code ?? '')
           setFields([])
           return
         }
