@@ -25,7 +25,7 @@ from psycopg.rows import dict_row
 ROLE = "dwh_dm_sql_ro"
 PASSWORD_ENV = "DWH_DM_SQL_DB_PASSWORD"
 MAX_SQL_CHARS = 50000
-PREVIEW_ROWS = 50
+PREVIEW_ROWS = 10  # I26: first rows of the check (request of the user 01.12.2026)
 MAX_COLUMNS = 300
 COLUMN_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 RESERVED = {"dm_loaded_at"}

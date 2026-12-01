@@ -15,7 +15,7 @@ Administration (ADMIN_INTEGRATION_MANAGE, checked by the middleware and again by
                                                              and swapped in by the dispatcher (019)
   POST /api/admin/integrations/dm/marts/{id}/delete          {confirm}: drop the mart table, deactivate (019)
   POST /api/admin/integrations/dm/sql/check                  I23: check a ready query under dwh_dm_sql_ro ->
-                                                             ods tables, columns with mart types, first 50 rows
+                                                             ods tables, columns with mart types, first 10 rows
   POST /api/admin/integrations/dm/sql/parse                  I26: check while typing (EXPLAIN without running,
                                                              no data) -> ok / code, message, error position
   POST /api/admin/integrations/dm/versions/{id}/sql          I23: {sql_text, key, titles}: the server checks the
