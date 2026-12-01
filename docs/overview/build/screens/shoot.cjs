@@ -2,7 +2,7 @@
 // Usage: node shoot.cjs <scenario.cjs> <out dir>
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const F = require('./fx.cjs'); const X = require('./fx3.cjs');
+const F = require('./fx.cjs'); const X = require('./fx3.cjs'); const X4 = require('./fx4.cjs');
 const dist = path.resolve(__dirname, '../../../../frontend/dist'); const OUT = path.resolve(process.argv[3] || __dirname + '/out'); fs.mkdirSync(OUT, { recursive: true });
 const CSP = (fs.readFileSync(path.resolve(__dirname, '../../../../deploy/nginx/dwh.conf'), 'utf8')
   .match(/Content-Security-Policy "([^"]+)"/) || [])[1] || '';
@@ -23,7 +23,7 @@ const routes = Object.assign({
   'GET /api/etl/runs': () => F.runs,
   'GET /api/admin/integrations/history/etl-runs': () => F.runs,
   'GET /api/admin/integrations/history/etl-errors': () => F.errors,
-}, X.routes);
+}, X.routes, X4.routes);
 const unmatched = new Set();
 async function open(browser, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: opts.h || 860 }, deviceScaleFactor: 2 });
