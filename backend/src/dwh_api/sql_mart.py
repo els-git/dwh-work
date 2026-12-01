@@ -160,6 +160,70 @@ def _database_error(exc: psycopg.Error) -> SqlMartError:
     return SqlMartError("DM_SQL_INVALID", f"PostgreSQL: {message}")
 
 
+@dataclass
+class ParseResult:
+    """I26: result of the check while typing. position: 0-based character offset of the error in the text as
+    sent by the client (None when PostgreSQL gave no position)."""
+    ok: bool
+    code: str | None = None
+    message: str | None = None
+    position: int | None = None
+    tables: list[str] = field(default_factory=list)
+
+
+EXPLAIN_PREFIX = "EXPLAIN (FORMAT JSON, VERBOSE) "
+
+
+def _error_position(exc: psycopg.Error, sql_text: str, text: str) -> int | None:
+    """Position of PostgreSQL's error inside the client text: the statement was
+    EXPLAIN_PREFIX + wrapped(text) and text is sql_text without leading white space."""
+    diag = getattr(exc, "diag", None)
+    raw = getattr(diag, "statement_position", None)
+    try:
+        pos = int(raw) - 1 if raw else None
+    except (TypeError, ValueError):
+        return None
+    if pos is None:
+        return None
+    offset = len(EXPLAIN_PREFIX) + len("SELECT * FROM (\n")
+    lead = len(sql_text) - len(sql_text.lstrip())
+    inside = pos - offset
+    if inside < 0 or inside > len(text):
+        return None
+    return lead + inside
+
+
+def parse(conn: psycopg.Connection, sql_text: str) -> ParseResult:
+    """I26: check while typing on a dwh_dm_sql_ro connection -- the rules of normalize(), then EXPLAIN without
+    executing the query (syntax, names of tables and columns, rights: only ods). Never reads data. The
+    transaction is rolled back. Errors of the query are the result (ok=False), not exceptions; a failure of
+    the connection raises psycopg.Error."""
+    try:
+        text = normalize(sql_text)
+    except SqlMartError as exc:
+        return ParseResult(False, exc.code, str(exc))
+    try:
+        with conn.cursor() as cur:
+            cur.execute(EXPLAIN_PREFIX + wrapped(text))
+            row = cur.fetchone()
+            plan = row["QUERY PLAN"] if isinstance(row, dict) else row[0]
+    except psycopg.Error as exc:
+        conn.rollback()
+        if getattr(exc, "sqlstate", None) is None:
+            raise  # the connection itself failed, not the query
+        err = _database_error(exc)
+        return ParseResult(False, err.code, str(err), _error_position(exc, sql_text, text))
+    conn.rollback()
+    relations = plan_tables(plan)
+    outside = sorted(f"{s}.{r}" for s, r in relations if s != "ods")
+    if outside:
+        return ParseResult(False, "DM_SQL_NOT_ALLOWED", "the query may read only schema ods: " + ", ".join(outside))
+    tables = sorted({r for s, r in relations if s == "ods"})
+    if not tables:
+        return ParseResult(False, "DM_SQL_NO_TABLE", "the query reads no table of schema ods")
+    return ParseResult(True, tables=tables)
+
+
 def check(conn: psycopg.Connection, sql_text: str, preview_rows: int = PREVIEW_ROWS) -> CheckResult:
     """Checks the query on a dwh_dm_sql_ro connection: tables of the plan, columns and types, first rows.
     The transaction is rolled back. Raises SqlMartError."""
@@ -167,7 +231,7 @@ def check(conn: psycopg.Connection, sql_text: str, preview_rows: int = PREVIEW_R
     query = wrapped(text)
     try:
         with conn.cursor() as cur:
-            cur.execute("EXPLAIN (FORMAT JSON, VERBOSE) " + query)
+            cur.execute(EXPLAIN_PREFIX + query)
             row = cur.fetchone()
             plan = row["QUERY PLAN"] if isinstance(row, dict) else row[0]
             relations = plan_tables(plan)

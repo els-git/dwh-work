@@ -105,3 +105,105 @@ class GeneratedSqlTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _Diag:
+    def __init__(self, sqlstate, message, position):
+        self.sqlstate = sqlstate
+        self.message_primary = message
+        self.statement_position = position
+
+
+class _DbError(sql_mart.psycopg.Error):
+    def __init__(self, sqlstate, message, position=None):
+        self._diag = _Diag(sqlstate, message, position)
+        super().__init__(message)
+
+    @property
+    def diag(self):
+        return self._diag
+
+    @property
+    def sqlstate(self):
+        return self._diag.sqlstate
+
+
+class _Cursor:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, statement, params=None):
+        self.conn.statements.append(statement)
+        if self.conn.error is not None:
+            raise self.conn.error
+
+    def fetchone(self):
+        return {"QUERY PLAN": self.conn.plan}
+
+
+class _Conn:
+    def __init__(self, plan=None, error=None):
+        self.plan, self.error, self.statements, self.rollbacks = plan, error, [], 0
+
+    def cursor(self):
+        return _Cursor(self)
+
+    def rollback(self):
+        self.rollbacks += 1
+
+
+class ParseTest(unittest.TestCase):
+    """I26: check while typing -- EXPLAIN only, errors as the result with their position in the client text."""
+
+    def statement_position(self, client_text, fragment):
+        """Position PostgreSQL would report for fragment (1-based, in the EXPLAIN statement actually sent)."""
+        text = sql_mart.normalize(client_text)
+        statement = sql_mart.EXPLAIN_PREFIX + sql_mart.wrapped(text)
+        return statement.index(fragment) + 1
+
+    def test_ok_explains_only_and_rolls_back(self):
+        conn = _Conn(plan=[{"Plan": {"Schema": "ods", "Relation Name": "app_retail_applicant"}}])
+        result = sql_mart.parse(conn, "SELECT id FROM ods.app_retail_applicant")
+        self.assertTrue(result.ok)
+        self.assertEqual(result.tables, ["app_retail_applicant"])
+        self.assertEqual(len(conn.statements), 1)
+        self.assertTrue(conn.statements[0].startswith("EXPLAIN (FORMAT JSON, VERBOSE) SELECT * FROM ("))
+        self.assertEqual(conn.rollbacks, 1)
+
+    def test_error_position_maps_to_the_client_text(self):
+        client = "\n\n  SELECT c.idd\n  FROM ods.t c"
+        position = self.statement_position(client, "c.idd")
+        conn = _Conn(error=_DbError("42703", 'column c.idd does not exist', str(position)))
+        result = sql_mart.parse(conn, client)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, "DM_SQL_INVALID")
+        self.assertEqual(result.position, client.index("c.idd"))
+        self.assertEqual(conn.rollbacks, 1)
+
+    def test_position_outside_the_text_is_dropped(self):
+        conn = _Conn(error=_DbError("42601", "syntax error at end of input", "3"))
+        self.assertIsNone(sql_mart.parse(conn, "SELECT a FROM ods.t WHERE").position)
+
+    def test_rights_and_schema_rules(self):
+        conn = _Conn(error=_DbError("42501", "permission denied for schema app"))
+        self.assertEqual(sql_mart.parse(conn, "SELECT * FROM app.user_account").code, "DM_SQL_NOT_ALLOWED")
+        conn = _Conn(plan=[{"Plan": {"Schema": "meta", "Relation Name": "x"}}])
+        self.assertEqual(sql_mart.parse(conn, "SELECT * FROM meta.x").code, "DM_SQL_NOT_ALLOWED")
+        conn = _Conn(plan=[{"Plan": {"Node Type": "Result"}}])
+        self.assertEqual(sql_mart.parse(conn, "SELECT 1").code, "DM_SQL_NO_TABLE")
+
+    def test_text_rules_need_no_database(self):
+        conn = _Conn()
+        self.assertEqual(sql_mart.parse(conn, "DELETE FROM ods.t").code, "DM_SQL_NOT_SELECT")
+        self.assertEqual(conn.statements, [])
+
+    def test_broken_connection_is_raised(self):
+        conn = _Conn(error=_DbError(None, "server closed the connection"))
+        with self.assertRaises(sql_mart.psycopg.Error):
+            sql_mart.parse(conn, "SELECT a FROM ods.t")

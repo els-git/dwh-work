@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -18,6 +20,7 @@ import {
   getDmCatalog,
   getDmMarts,
   getDmVersion,
+  parseDmSql,
   previewDmVersion,
   publishDmVersion,
   saveDmEntity,
@@ -37,11 +40,15 @@ import {
   type DmSourceDef,
   type DmSourceKind,
   type DmSqlCheck,
+  type DmSqlParse,
   type DmVersionDetail,
 } from './dmApi'
 import './AiAssistantPanel.css'
 import './LoadsPage.css'
 import './DmBuilderPanel.css'
+
+// I26: the SQL editor (CodeMirror) and the formatter are separate chunks, loaded only for a SQL mart.
+const SqlEditor = lazy(() => import('./SqlEditor'))
 
 
 // I19: Administration -> "DM marts" (ADMIN_INTEGRATION_MANAGE): catalog of entities and their key columns in
@@ -148,6 +155,8 @@ function DmBuilderPanel() {
   const [sqlKey, setSqlKey] = useState('')
   const [sqlTitles, setSqlTitles] = useState<Record<string, string>>({})
   const sqlSeq = useRef(0)
+  // I26: last check while typing and the text it was made for (null: not checked or not available).
+  const [sqlParse, setSqlParse] = useState<{ result: DmSqlParse | null, text: string } | null>(null)
   const loadSeq = useRef(0)
   const versionSeq = useRef(0)
   const messageRef = useRef<HTMLDivElement | null>(null)
@@ -531,18 +540,75 @@ function DmBuilderPanel() {
     }
   }
 
-  function saveSql() {
+  // I26 (R3 = A): the query is formatted when it is saved. The server checks the formatted text again; should it
+  // not pass, the text as written is saved and the administrator is told that it was not formatted.
+  async function saveSql() {
     if (!detail) {
       return
     }
     const versionId = detail.version.version_id
     const titles = Object.fromEntries(Object.entries(sqlTitles).filter(([name, title]) =>
       title.trim() !== '' && (sqlCheck?.columns.some(item => item.name === name) ?? false)))
-    void run(() => saveDmSql(versionId, { sql_text: sqlText, key: sqlKey, titles }), async result => {
-      const saved = result as { problems: string[] }
+    const text = sqlText
+    let formatted = text
+    try {
+      formatted = (await import('./sqlFormat')).formatSql(text)
+    } catch {
+      formatted = text
+    }
+    let notFormatted = false
+    let saved = false
+    await run(async () => {
+      if (formatted !== text) {
+        try {
+          return await saveDmSql(versionId, { sql_text: formatted, key: sqlKey, titles })
+        } catch {
+          notFormatted = true
+        }
+      }
+      return saveDmSql(versionId, { sql_text: text, key: sqlKey, titles })
+    }, async result => {
+      saved = true
+      const answer = result as { problems: string[] }
       await openVersion(versionId)
-      setProblems(saved.problems)
+      setProblems(answer.problems)
     }, t('dm.version.saved'))
+    if (saved && notFormatted) {
+      setNotice(t('dm.version.sql.savedNotFormatted'))
+    }
+  }
+
+  // I26: format button and Shift+Alt+F. The result of the last check stays: only spaces, line breaks and the
+  // case of key words change, and the server checks the text again when it is saved.
+  async function formatQuery() {
+    const text = sqlText
+    try {
+      const formatted = (await import('./sqlFormat')).formatSql(text)
+      if (formatted !== text) {
+        sqlSeq.current += 1
+        setSqlText(formatted)
+      }
+    } catch {
+      setError(t('dm.version.sql.formatFailed'))
+    }
+  }
+
+  function parseStatus() {
+    if (readOnly || sqlParse === null || sqlParse.text !== sqlText || sqlText.trim() === '') {
+      return null
+    }
+    const result = sqlParse.result
+    if (result === null) {
+      return <p className="loads-muted dm-sql-status">{t('dm.version.sql.parseUnavailable')}</p>
+    }
+    if (result.ok) {
+      return (
+        <p className="dm-sql-status dm-sql-status-ok">
+          {t('dm.version.sql.parseOk', { tables: result.tables.map(name => `ods.${name}`).join(', ') })}
+        </p>
+      )
+    }
+    return <p className="dm-sql-status dm-sql-status-error">{`${result.code ?? ''}: ${result.message ?? ''}`}</p>
   }
 
   // Text of the changes and of the saved reports / AI settings they affect, for the confirmation dialog.
@@ -921,13 +987,15 @@ function DmBuilderPanel() {
         <div className="dm-block">
           <h5>{readOnly ? t('dm.version.sql.stored') : t('dm.version.sql.text')}</h5>
           {!readOnly ? <p className="loads-muted">{t('dm.version.sql.hint')}</p> : null}
-          {readOnly
-            ? <pre className="dm-sql">{sqlText}</pre>
-            : (
-              <textarea className="dm-sql-text" rows={14} spellCheck={false} value={sqlText}
-                placeholder={'SELECT c.id, c.full_name\n  FROM ods.app_retail_applicant c'}
-                onChange={e => changeSqlText(e.target.value)} />
-            )}
+          <Suspense fallback={<pre className="dm-sql">{sqlText || t('dm.version.sql.loadingEditor')}</pre>}>
+            <SqlEditor value={sqlText} tables={tables} readOnly={readOnly}
+              placeholder={'SELECT c.id, c.full_name\n  FROM ods.app_retail_applicant c'}
+              onChange={changeSqlText} parse={parseDmSql}
+              onParsed={(result, text) => setSqlParse({ result, text })}
+              onFormat={() => { void formatQuery() }} />
+          </Suspense>
+          {parseStatus()}
+          {!readOnly ? <p className="loads-muted">{t('dm.version.sql.editorHint')}</p> : null}
           {tablesRead.length > 0
             ? <p className="loads-muted">{t('dm.version.sql.tables', { list: tablesRead.map(name => `ods.${name}`).join(', ') })}</p>
             : null}
@@ -936,6 +1004,9 @@ function DmBuilderPanel() {
               <div className="loads-actions">
                 <button type="button" disabled={saving || sqlText.trim() === ''} onClick={() => { void checkSql() }}>
                   {t('dm.version.sql.check')}
+                </button>
+                <button type="button" disabled={saving || sqlText.trim() === ''} onClick={() => { void formatQuery() }}>
+                  {t('dm.version.sql.format')}
                 </button>
               </div>
             )
@@ -1088,7 +1159,7 @@ function DmBuilderPanel() {
                 {sqlMode
                   ? (
                     <button type="button" disabled={saving || sqlCheck === null || sqlCheck.problems.length > 0 || sqlKey === ''}
-                      title={sqlCheck === null ? t('dm.version.sql.needCheck') : undefined} onClick={saveSql}>
+                      title={sqlCheck === null ? t('dm.version.sql.needCheck') : undefined} onClick={() => { void saveSql() }}>
                       {t('dm.version.sql.save')}
                     </button>
                   )

@@ -310,7 +310,14 @@ const resources = {
             "needCheck": "Check the query before saving",
             "stored": "Query of the version",
             "switchToSql": "Switch the draft to a SQL query? The constructor settings of the draft are replaced when you save the query.",
-            "switchToBuilder": "Switch the draft back to the constructor? The query is replaced when you save the constructor settings."
+            "switchToBuilder": "Switch the draft back to the constructor? The query is replaced when you save the constructor settings.",
+            "format": "Format",
+            "formatFailed": "The query could not be formatted",
+            "savedNotFormatted": "The query is saved as written: the formatted text did not pass the check",
+            "editorHint": "Suggestions: type the start of a table or column name (after ods. — tables, after an alias — its columns; Ctrl+Space — the list). The query is checked as you type; the error is underlined. Shift+Alt+F — format.",
+            "parseOk": "No errors; reads {{tables}}",
+            "parseUnavailable": "The check while typing is not available now; use «Check the query»",
+            "loadingEditor": "Loading the editor…"
           }
         },
         "loads": {
@@ -1783,7 +1790,14 @@ const resources = {
             "needCheck": "Проверьте запрос перед сохранением",
             "stored": "Запрос версии",
             "switchToSql": "Перевести черновик на SQL-запрос? Настройки конструктора в черновике заменятся, когда вы сохраните запрос.",
-            "switchToBuilder": "Вернуть черновик к конструктору? Запрос заменится, когда вы сохраните настройки конструктора."
+            "switchToBuilder": "Вернуть черновик к конструктору? Запрос заменится, когда вы сохраните настройки конструктора.",
+            "format": "Форматировать",
+            "formatFailed": "Не удалось отформатировать запрос",
+            "savedNotFormatted": "Запрос сохранён в исходном виде: отформатированный текст не прошёл проверку",
+            "editorHint": "Подсказки: начните вводить имя таблицы или колонки (после ods. — таблицы, после псевдонима — его колонки; Ctrl+Пробел — список). Запрос проверяется при вводе, ошибка подчёркивается. Shift+Alt+F — форматировать.",
+            "parseOk": "Ошибок нет; читает {{tables}}",
+            "parseUnavailable": "Проверка при вводе сейчас недоступна — используйте «Проверить запрос»",
+            "loadingEditor": "Загрузка редактора…"
           }
         },
         "loads": {
@@ -3256,7 +3270,14 @@ const resources = {
             "needCheck": "Saxlamazdan əvvəl sorğunu yoxlayın",
             "stored": "Versiyanın sorğusu",
             "switchToSql": "Qaralama SQL sorğusuna keçirilsin? Sorğunu saxladığınız zaman qaralamadakı konstruktor ayarları əvəz olunacaq.",
-            "switchToBuilder": "Qaralama konstruktora qaytarılsın? Konstruktor ayarlarını saxladığınız zaman sorğu əvəz olunacaq."
+            "switchToBuilder": "Qaralama konstruktora qaytarılsın? Konstruktor ayarlarını saxladığınız zaman sorğu əvəz olunacaq.",
+            "format": "Formatla",
+            "formatFailed": "Sorğunu formatlamaq alınmadı",
+            "savedNotFormatted": "Sorğu yazıldığı kimi saxlanıldı: formatlanmış mətn yoxlamadan keçmədi",
+            "editorHint": "İpuçları: cədvəl və ya sütun adının əvvəlini yazın (ods. sonra — cədvəllər, ləqəbdən sonra — onun sütunları; Ctrl+Boşluq — siyahı). Sorğu yazılarkən yoxlanılır, səhv altından xətt çəkilir. Shift+Alt+F — formatla.",
+            "parseOk": "Səhv yoxdur; oxuyur: {{tables}}",
+            "parseUnavailable": "Yazarkən yoxlama indi mümkün deyil — «Sorğunu yoxla» düyməsindən istifadə edin",
+            "loadingEditor": "Redaktor yüklənir…"
           }
         },
         "loads": {
