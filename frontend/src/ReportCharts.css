@@ -1,0 +1,278 @@
+/* I27: charts of saved reports (panels of an opened report and the settings dialog), in the theme of the app. */
+.report-chart-panels {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+}
+
+.report-chart-panels.row {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 1000px) {
+  .report-chart-panels.row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.report-chart-panel {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.report-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.report-chart-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.report-chart-chip {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.report-chart-canvas {
+  width: 100%;
+  height: 320px;
+}
+
+.report-chart-canvas.small {
+  height: 180px;
+}
+
+.report-chart-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--accent);
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.report-chart-kpi.small {
+  height: 120px;
+  font-size: 32px;
+}
+
+.report-chart-state {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.report-chart-error {
+  color: var(--danger);
+}
+
+.report-chart-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+/* settings dialog */
+.report-chart-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(2, 11, 19, 0.76);
+  backdrop-filter: blur(3px);
+}
+
+.report-chart-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+}
+
+.report-chart-dialog-head {
+  padding: 16px 20px 4px;
+}
+
+.report-chart-dialog-head h3 {
+  margin: 0 0 4px;
+}
+
+.report-chart-dialog-body {
+  overflow: auto;
+  padding: 0 20px 8px;
+}
+
+.report-chart-dialog > .error {
+  margin: 0 20px 8px;
+}
+
+.report-chart-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.report-chart-dialog-foot .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #1a0d00;
+  font-weight: 600;
+}
+
+.report-chart-layout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.report-chart-seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.report-chart-seg button {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.report-chart-seg button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.report-chart-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .report-chart-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.report-chart-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel-alt);
+}
+
+.report-chart-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.report-chart-card-head h4 {
+  margin: 0;
+}
+
+.report-chart-add {
+  min-height: 120px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.report-chart-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-chart-form > label,
+.report-chart-field {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.report-chart-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-chart-pair select {
+  min-width: 0;
+  flex: 1 1 140px;
+}
+
+.report-chart-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.report-chart-types button {
+  padding: 4px 9px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.report-chart-types button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.report-chart-form .report-chart-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.report-chart-form .report-chart-link {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 4px;
+}
+
+.report-chart-link b {
+  color: var(--accent);
+}
+
+.report-chart-preview {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+}

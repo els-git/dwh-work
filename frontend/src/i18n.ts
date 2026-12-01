@@ -387,6 +387,73 @@ const resources = {
           "AI_OBJECT_NOT_ALLOWED": "This mart is not available to your role."
         }
       },
+      "charts": {
+        "button": "Chart",
+        "configure": "Set up charts",
+        "dialogTitle": "Report charts",
+        "loading": "Building the chart…",
+        "noData": "No data for the chart",
+        "other": "Other",
+        "empty": "(empty)",
+        "value": "Value",
+        "others": "{{count}} more categories are summed into «Other» or not shown",
+        "truncated": "Only the first groups are shown: narrow the report",
+        "clickHint": "click a value — panel 2 shows the data for it",
+        "clearPick": "Show all data",
+        "title": "Title",
+        "kind": "Type",
+        "axis": "Axis",
+        "step": "Date step",
+        "stepNone": "no step",
+        "stepName": {
+          "DAY": "Day",
+          "WEEK": "Week",
+          "MONTH": "Month",
+          "QUARTER": "Quarter",
+          "YEAR": "Year"
+        },
+        "series": "Breakdown",
+        "seriesNone": "none",
+        "stacked": "stacked",
+        "measure": "Value",
+        "agg": {
+          "SUM": "Sum",
+          "COUNT": "Count",
+          "AVG": "Average",
+          "MIN": "Minimum",
+          "MAX": "Maximum"
+        },
+        "noNumbers": "no number fields",
+        "link": "Link to a click on panel 1",
+        "linkHint": "show values for the clicked bar of panel 1; without the mark — for all data of the report",
+        "layout": "Layout",
+        "layoutName": {
+          "STACK": "One under another",
+          "ROW": "Side by side"
+        },
+        "panel": "Panel {{n}}",
+        "removePanel": "Remove",
+        "addPanel": "Second panel",
+        "delete": "Delete charts",
+        "save": "Save",
+        "saved": "Charts saved",
+        "fields": "report fields",
+        "fieldKind": {
+          "number": "number",
+          "date": "date",
+          "timestamp": "date and time",
+          "text": "text"
+        },
+        "type": {
+          "BAR": "Bars",
+          "HBAR": "Horizontal bars",
+          "LINE": "Line",
+          "AREA": "Area",
+          "PIE": "Pie",
+          "DONUT": "Donut",
+          "KPI": "Indicator"
+        }
+      },
       "savedReports": {
         "tab": "My and shared reports",
         "hint": "Reports saved from the AI assistant. A report keeps its description and query and runs again with your rights; personal folders are seen only by their owner.",
@@ -1867,6 +1934,73 @@ const resources = {
           "AI_OBJECT_NOT_ALLOWED": "Эта витрина недоступна вашей роли."
         }
       },
+      "charts": {
+        "button": "График",
+        "configure": "Настроить графики",
+        "dialogTitle": "Графики отчёта",
+        "loading": "Строим график…",
+        "noData": "Нет данных для графика",
+        "other": "Прочие",
+        "empty": "(пусто)",
+        "value": "Значение",
+        "others": "Ещё {{count}} категорий собраны в «Прочие» или не показаны",
+        "truncated": "Показаны только первые группы: сузьте отчёт",
+        "clickHint": "нажмите на значение — панель 2 покажет данные за него",
+        "clearPick": "Показать по всем данным",
+        "title": "Заголовок",
+        "kind": "Тип",
+        "axis": "По оси",
+        "step": "Шаг дат",
+        "stepNone": "без шага",
+        "stepName": {
+          "DAY": "День",
+          "WEEK": "Неделя",
+          "MONTH": "Месяц",
+          "QUARTER": "Квартал",
+          "YEAR": "Год"
+        },
+        "series": "Разбивка",
+        "seriesNone": "нет",
+        "stacked": "с накоплением",
+        "measure": "Величина",
+        "agg": {
+          "SUM": "Сумма",
+          "COUNT": "Количество",
+          "AVG": "Среднее",
+          "MIN": "Минимум",
+          "MAX": "Максимум"
+        },
+        "noNumbers": "нет числовых полей",
+        "link": "Связать с кликом по панели 1",
+        "linkHint": "показывать значения за выбранный столбец панели 1; без отметки — за все данные отчёта",
+        "layout": "Расположение",
+        "layoutName": {
+          "STACK": "Одна под другой",
+          "ROW": "Рядом"
+        },
+        "panel": "Панель {{n}}",
+        "removePanel": "Убрать",
+        "addPanel": "Вторая панель",
+        "delete": "Удалить графики",
+        "save": "Сохранить",
+        "saved": "Графики сохранены",
+        "fields": "поля отчёта",
+        "fieldKind": {
+          "number": "число",
+          "date": "дата",
+          "timestamp": "дата и время",
+          "text": "текст"
+        },
+        "type": {
+          "BAR": "Столбцы",
+          "HBAR": "Гориз. столбцы",
+          "LINE": "Линия",
+          "AREA": "Область",
+          "PIE": "Круговая",
+          "DONUT": "Кольцо",
+          "KPI": "Показатель"
+        }
+      },
       "savedReports": {
         "tab": "Мои и общие отчёты",
         "hint": "Отчёты, сохранённые из ИИ-помощника. Отчёт хранит описание и запрос и выполняется заново с вашими правами; личные папки видит только владелец.",
@@ -3345,6 +3479,73 @@ const resources = {
           "MART_SORT_COLUMN": "Naməlum sütun {{column}}.",
           "MART_QUERY_TIMEOUT": "Sorğu çox uzun çəkdi. Filtrləri daraldın.",
           "AI_OBJECT_NOT_ALLOWED": "Bu vitrin rolunuza açıq deyil."
+        }
+      },
+      "charts": {
+        "button": "Qrafik",
+        "configure": "Qrafikləri qur",
+        "dialogTitle": "Hesabatın qrafikləri",
+        "loading": "Qrafik qurulur…",
+        "noData": "Qrafik üçün məlumat yoxdur",
+        "other": "Digər",
+        "empty": "(boş)",
+        "value": "Dəyər",
+        "others": "Daha {{count}} kateqoriya «Digər»-ə toplanıb və ya göstərilmir",
+        "truncated": "Yalnız ilk qruplar göstərilir: hesabatı daraldın",
+        "clickHint": "dəyərə basın — panel 2 onun məlumatını göstərəcək",
+        "clearPick": "Bütün məlumat üzrə göstər",
+        "title": "Başlıq",
+        "kind": "Növ",
+        "axis": "Ox üzrə",
+        "step": "Tarix addımı",
+        "stepNone": "addımsız",
+        "stepName": {
+          "DAY": "Gün",
+          "WEEK": "Həftə",
+          "MONTH": "Ay",
+          "QUARTER": "Rüb",
+          "YEAR": "İl"
+        },
+        "series": "Bölgü",
+        "seriesNone": "yoxdur",
+        "stacked": "yığılmış",
+        "measure": "Kəmiyyət",
+        "agg": {
+          "SUM": "Cəm",
+          "COUNT": "Say",
+          "AVG": "Orta",
+          "MIN": "Minimum",
+          "MAX": "Maksimum"
+        },
+        "noNumbers": "rəqəm sahəsi yoxdur",
+        "link": "Panel 1-də kliklə əlaqələndir",
+        "linkHint": "panel 1-də seçilmiş sütun üzrə dəyərləri göstər; işarəsiz — hesabatın bütün məlumatı üzrə",
+        "layout": "Yerləşmə",
+        "layoutName": {
+          "STACK": "Biri digərinin altında",
+          "ROW": "Yan-yana"
+        },
+        "panel": "Panel {{n}}",
+        "removePanel": "Sil",
+        "addPanel": "İkinci panel",
+        "delete": "Qrafikləri sil",
+        "save": "Yadda saxla",
+        "saved": "Qrafiklər yadda saxlanıldı",
+        "fields": "hesabat sahələri",
+        "fieldKind": {
+          "number": "rəqəm",
+          "date": "tarix",
+          "timestamp": "tarix və vaxt",
+          "text": "mətn"
+        },
+        "type": {
+          "BAR": "Sütunlar",
+          "HBAR": "Üfüqi sütunlar",
+          "LINE": "Xətt",
+          "AREA": "Sahə",
+          "PIE": "Dairəvi",
+          "DONUT": "Halqa",
+          "KPI": "Göstərici"
         }
       },
       "savedReports": {

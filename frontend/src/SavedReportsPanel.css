@@ -127,3 +127,9 @@
 .mart-refusal p {
   margin: 4px 0;
 }
+
+/* I27: the chart button is marked with the accent colour. */
+.saved-chart-button {
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
   createReportFolder,
   deleteReportFolder,
   deleteSavedReport,
+  getReportCharts,
   getReportFolders,
   getSavedReports,
   runSavedReport,
   type AiReportAnswer,
+  type ChartSettings,
   type ReportFolder,
   type SavedReport,
 } from './aiApi'
 import { confirmAction } from './confirmAction'
 import { formatDateTime } from './dateTime'
 import { cellText, downloadReportCsv } from './reportCsv'
+import ReportChartsPanels from './ReportChartsPanels'
 import './SavedReportsPanel.css'
+
+const ReportChartDialog = lazy(() => import('./ReportChartDialog'))
 
 
 // I17-09: "Reporting" -> "My and shared reports". Folders are personal or shared; a report is the saved
@@ -34,6 +39,9 @@ function SavedReportsPanel() {
   const [newName, setNewName] = useState('')
   const [newVisibility, setNewVisibility] = useState<ReportFolder['visibility']>('PERSONAL')
   const [opened, setOpened] = useState<{ report: SavedReport, answer: AiReportAnswer | null } | null>(null)
+  // I27: charts of the opened report and the report whose chart settings are being edited.
+  const [charts, setCharts] = useState<ChartSettings | null>(null)
+  const [chartReport, setChartReport] = useState<SavedReport | null>(null)
   const runSeq = useRef(0)
   const loadSeq = useRef(0)
 
@@ -101,6 +109,7 @@ function SavedReportsPanel() {
                               confirmLabel: t('savedReports.delete'), cancelLabel: t('savedReports.cancel') })) {
       if (opened?.report.report_id === report.report_id) {
         setOpened(null)
+        setCharts(null)
       }
       void act(() => deleteSavedReport(report.report_id), t('savedReports.deleted'))
     }
@@ -109,11 +118,19 @@ function SavedReportsPanel() {
   async function open(report: SavedReport) {
     const seq = ++runSeq.current
     setOpened({ report, answer: null })
+    setCharts(null)
     setError(null)
     try {
       const answer = await runSavedReport(report.report_id)
       if (seq === runSeq.current) {
         setOpened({ report, answer })
+      }
+      if (answer.status === 'OK') {
+        // Charts are optional: the report stays open when they cannot be read.
+        const settings = await getReportCharts(report.report_id).catch(() => null)
+        if (seq === runSeq.current) {
+          setCharts(settings)
+        }
       }
     } catch (exc) {
       if (seq === runSeq.current) {
@@ -209,6 +226,9 @@ function SavedReportsPanel() {
                           <td>{formatDateTime(r.created_at)}</td>
                           <td className="loads-actions">
                             <button type="button" disabled={!r.is_allowed} onClick={() => void open(r)}>{t('savedReports.open')}</button>
+                            {r.can_edit && r.is_allowed
+                              ? <button type="button" className="saved-chart-button" onClick={() => setChartReport(r)}>{t('charts.button')}</button>
+                              : null}
                             {r.can_edit
                               ? <button type="button" disabled={busy} onClick={() => void removeReport(r)}>{t('savedReports.delete')}</button>
                               : null}
@@ -233,6 +253,18 @@ function SavedReportsPanel() {
                           <pre className="saved-sql">{answer.sql}</pre>
                         </details>
                       )
+                    : null}
+                  {answer?.status === 'OK' && opened.report.can_edit
+                    ? (
+                        <div className="loads-actions">
+                          <button type="button" className="saved-chart-button" onClick={() => setChartReport(opened.report)}>
+                            {t('charts.configure')}
+                          </button>
+                        </div>
+                      )
+                    : null}
+                  {answer?.status === 'OK' && charts?.panels?.length
+                    ? <ReportChartsPanels settings={charts} />
                     : null}
                   {answer?.status === 'OK' && columns.length > 0
                     ? (
@@ -263,6 +295,22 @@ function SavedReportsPanel() {
             : null}
         </div>
       </div>
+      {chartReport
+        ? (
+            <Suspense fallback={null}>
+              <ReportChartDialog reportId={chartReport.report_id} reportTitle={chartReport.title}
+                                 onClose={() => setChartReport(null)}
+                                 onSaved={() => {
+                                   const edited = chartReport
+                                   setChartReport(null)
+                                   setNotice(t('charts.saved'))
+                                   if (opened?.report.report_id === edited.report_id) {
+                                     void getReportCharts(edited.report_id).then(setCharts).catch(() => setCharts(null))
+                                   }
+                                 }} />
+            </Suspense>
+          )
+        : null}
     </section>
   )
 }
