@@ -778,5 +778,35 @@
       "label": "039",
       "expected": 6
     }
+  },
+  "041": {
+    "number": "041",
+    "owner": "dwh_admin",
+    "marker": "app.license_install(text, text, text, text, date, date, integer, text)",
+    "copy_db": "dwh_i25_041_test",
+    "check_expected": 7,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/041_license.sql",
+      "sha256": "1733C9DFAF3B1D8415670A9ED414C29907D22EBC94FC8F23EE3AF40973DA6A78"
+    },
+    "down": {
+      "path": "database/migrations/041_license.down.sql",
+      "sha256": "92BACCD97609D8160D11DAC107D70611510800B2C9FF90CA1D0C2970BFBB8AED"
+    },
+    "check": {
+      "path": "database/checks/041_license_check.sql",
+      "sha256": "36964875018A3609942C864D9B27F8D524F0AC0DB263EA77E82500EE3DC22ED3"
+    },
+    "test": {
+      "path": "database/tests/041_license_test.sql",
+      "sha256": "B3E2CA43DE3C51D390036E600BC9A0554CFC38AB6EBDB95B06DE249918B369FD"
+    },
+    "previous_check": {
+      "path": "database/checks/040_file_folder_log_check.sql",
+      "sha256": "6705058285FEF1ABF1DDAC878E46D518857749A989E0B4BBB79D24B91EAEF4A7",
+      "label": "040",
+      "expected": 4
+    }
   }
 }

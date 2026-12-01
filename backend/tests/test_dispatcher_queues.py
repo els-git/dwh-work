@@ -73,9 +73,11 @@ class ScheduleConn:
 
 
 class DispatcherQueueTests(unittest.TestCase):
-    def run_main(self, objects: bool, marts: bool) -> list[str]:
+    def run_main(self, objects: bool, marts: bool, stopped: bool = False) -> list[str]:
         calls: list[str] = []
         with mock.patch.object(dispatcher, "get_dwh_config"), \
+                mock.patch.object(dispatcher, "loads_stopped_by_license",
+                                  side_effect=lambda c: calls.append("license") or stopped), \
                 mock.patch.object(dispatcher, "connect", return_value=FakeConn()), \
                 mock.patch.object(dispatcher, "fire_schedules",
                                   side_effect=lambda c, n: calls.append("schedules") or 0), \
@@ -90,13 +92,18 @@ class DispatcherQueueTests(unittest.TestCase):
         return calls
 
     def test_object_first(self):
-        self.assertEqual(self.run_main(True, True), ["schedules", "object"])
+        self.assertEqual(self.run_main(True, True), ["license", "schedules", "object"])
 
     def test_mart_when_no_object(self):
-        self.assertEqual(self.run_main(False, True), ["schedules", "object", "mart"])
+        self.assertEqual(self.run_main(False, True), ["license", "schedules", "object", "mart"])
 
     def test_nothing_queued(self):
-        self.assertEqual(self.run_main(False, False), ["schedules", "object", "mart", "print:NO QUEUED REQUEST"])
+        self.assertEqual(self.run_main(False, False),
+                         ["license", "schedules", "object", "mart", "print:NO QUEUED REQUEST"])
+
+    def test_license_stopped_starts_nothing(self):
+        # I25: at stage STOPPED neither schedules nor queues are touched
+        self.assertEqual(self.run_main(True, True, stopped=True), ["license"])
 
     def test_schedules_without_package_032(self):
         conn = ScheduleConn([(False,)])

@@ -910,6 +910,42 @@ const resources = {
       "adminGuide": {
         "download": "Administrator guide (PDF)"
       },
+      "license": {
+        "title": "License",
+        "stage": {
+          "TRIAL": "Trial period",
+          "OK": "Valid",
+          "WARNING": "Ends soon",
+          "GRACE": "Expired: grace period",
+          "RESTRICTED": "Expired: settings locked",
+          "STOPPED": "Expired: loads stopped",
+          "NONE": "Licensing is not installed (package 041)"
+        },
+        "intro": "The license is a signed file from the vendor. Settings lock 14 days after the end; loads stop 28 days after it. Reports and data are always available.",
+        "licenseNo": "License",
+        "customer": "Customer",
+        "validUntil": "Valid until",
+        "trialUntil": "Trial until",
+        "users": "Users (active, without SUPERADMIN)",
+        "fingerprint": "Server fingerprint",
+        "installedAt": "Installed",
+        "nextStage": "Next stage",
+        "problem": "Installed license is not valid",
+        "copy": "Copy",
+        "copied": "Copied",
+        "upload": "Install license file",
+        "uploading": "Installing…",
+        "installed": "License installed",
+        "noPublicKey": "The release has no public key of the vendor: licenses cannot be checked.",
+        "fingerprintHint": "Send this fingerprint to the vendor: the license is issued for this server only.",
+        "banner": {
+          "TRIAL": "DWH works without a license (trial until {{date}}). Install a license: Administration → License.",
+          "WARNING": "The license ends on {{date}}. Install a new license: Administration → License.",
+          "GRACE": "The license has expired. Settings will be locked from {{date}}.",
+          "RESTRICTED": "The license has expired: settings are locked; loads and reports keep working. Loads stop from {{date}}.",
+          "STOPPED": "The license has expired: settings are locked and loads are stopped. Reports and data are available."
+        }
+      },
       "sourceModule": {
         "label": "Module",
         "choose": "— choose a module —",
@@ -1071,7 +1107,8 @@ const resources = {
         "integrations": "Integrations",
         "ai": "AI assistant",
         "dm": "DM marts",
-        "audit": "Journals"
+        "audit": "Journals",
+        "license": "License"
       },
       "batch": {
         "tr0167": "Role policies",
@@ -2341,6 +2378,42 @@ const resources = {
       "adminGuide": {
         "download": "Инструкция администратора (PDF)"
       },
+      "license": {
+        "title": "Лицензия",
+        "stage": {
+          "TRIAL": "Ознакомительный период",
+          "OK": "Действует",
+          "WARNING": "Скоро закончится",
+          "GRACE": "Истекла: льготный период",
+          "RESTRICTED": "Истекла: настройка запрещена",
+          "STOPPED": "Истекла: загрузки остановлены",
+          "NONE": "Лицензирование не установлено (пакет 041)"
+        },
+        "intro": "Лицензия — подписанный файл от поставщика. Через 14 дней после окончания запрещается настройка, через 28 дней останавливаются загрузки. Отчёты и данные доступны всегда.",
+        "licenseNo": "Лицензия",
+        "customer": "Заказчик",
+        "validUntil": "Действует до",
+        "trialUntil": "Ознакомительный период до",
+        "users": "Пользователи (включённые, без SUPERADMIN)",
+        "fingerprint": "Отпечаток сервера",
+        "installedAt": "Установлена",
+        "nextStage": "Следующий этап",
+        "problem": "Установленная лицензия недействительна",
+        "copy": "Копировать",
+        "copied": "Скопировано",
+        "upload": "Установить файл лицензии",
+        "uploading": "Установка…",
+        "installed": "Лицензия установлена",
+        "noPublicKey": "В выпуске нет открытого ключа поставщика: лицензии проверить нельзя.",
+        "fingerprintHint": "Отправьте этот отпечаток поставщику: лицензия выпускается только для этого сервера.",
+        "banner": {
+          "TRIAL": "DWH работает без лицензии (ознакомительный период до {{date}}). Установите лицензию: Администрирование → Лицензия.",
+          "WARNING": "Лицензия заканчивается {{date}}. Установите новую: Администрирование → Лицензия.",
+          "GRACE": "Лицензия истекла. С {{date}} будет запрещена настройка.",
+          "RESTRICTED": "Лицензия истекла: настройка запрещена, загрузки и отчёты работают. С {{date}} загрузки остановятся.",
+          "STOPPED": "Лицензия истекла: настройка запрещена, загрузки остановлены. Отчёты и данные доступны."
+        }
+      },
       "sourceModule": {
         "label": "Модуль",
         "choose": "— выберите модуль —",
@@ -2502,7 +2575,8 @@ const resources = {
         "integrations": "Интеграции",
         "ai": "ИИ-помощник",
         "dm": "Витрины DM",
-        "audit": "Журналы"
+        "audit": "Журналы",
+        "license": "Лицензия"
       },
       "batch": {
         "tr0167": "Политики ролей",
@@ -3772,6 +3846,42 @@ const resources = {
       "adminGuide": {
         "download": "Administrator təlimatı (PDF)"
       },
+      "license": {
+        "title": "Lisenziya",
+        "stage": {
+          "TRIAL": "Sınaq dövrü",
+          "OK": "Qüvvədədir",
+          "WARNING": "Tezliklə bitir",
+          "GRACE": "Bitib: güzəşt dövrü",
+          "RESTRICTED": "Bitib: tənzimləmə bağlıdır",
+          "STOPPED": "Bitib: yükləmələr dayandırılıb",
+          "NONE": "Lisenziyalaşdırma quraşdırılmayıb (paket 041)"
+        },
+        "intro": "Lisenziya təchizatçının imzaladığı fayldır. Bitdikdən 14 gün sonra tənzimləmə bağlanır, 28 gün sonra yükləmələr dayanır. Hesabatlar və məlumatlar həmişə əlçatandır.",
+        "licenseNo": "Lisenziya",
+        "customer": "Sifarişçi",
+        "validUntil": "Qüvvədədir",
+        "trialUntil": "Sınaq dövrü",
+        "users": "İstifadəçilər (aktiv, SUPERADMIN-siz)",
+        "fingerprint": "Serverin barmaq izi",
+        "installedAt": "Quraşdırılıb",
+        "nextStage": "Növbəti mərhələ",
+        "problem": "Quraşdırılmış lisenziya etibarsızdır",
+        "copy": "Kopyala",
+        "copied": "Kopyalandı",
+        "upload": "Lisenziya faylını quraşdır",
+        "uploading": "Quraşdırılır…",
+        "installed": "Lisenziya quraşdırıldı",
+        "noPublicKey": "Buraxılışda təchizatçının açıq açarı yoxdur: lisenziyaları yoxlamaq olmur.",
+        "fingerprintHint": "Bu barmaq izini təchizatçıya göndərin: lisenziya yalnız bu server üçün buraxılır.",
+        "banner": {
+          "TRIAL": "DWH lisenziyasız işləyir (sınaq dövrü {{date}} tarixinədək). Lisenziyanı quraşdırın: İdarəetmə → Lisenziya.",
+          "WARNING": "Lisenziya {{date}} tarixində bitir. Yenisini quraşdırın: İdarəetmə → Lisenziya.",
+          "GRACE": "Lisenziya bitib. {{date}} tarixindən tənzimləmə bağlanacaq.",
+          "RESTRICTED": "Lisenziya bitib: tənzimləmə bağlıdır, yükləmələr və hesabatlar işləyir. {{date}} tarixindən yükləmələr dayanacaq.",
+          "STOPPED": "Lisenziya bitib: tənzimləmə bağlıdır, yükləmələr dayandırılıb. Hesabatlar və məlumatlar əlçatandır."
+        }
+      },
       "sourceModule": {
         "label": "Modul",
         "choose": "— modul seçin —",
@@ -3933,7 +4043,8 @@ const resources = {
         "integrations": "İnteqrasiyalar",
         "ai": "Süni intellekt köməkçisi",
         "dm": "DM vitrinləri",
-        "audit": "Jurnallar"
+        "audit": "Jurnallar",
+        "license": "Lisenziya"
       },
       "batch": {
         "tr0167": "Rol siyasətləri",

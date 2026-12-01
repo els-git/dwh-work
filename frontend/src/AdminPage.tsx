@@ -10,6 +10,7 @@ import AdminIntegrationsPage from './AdminIntegrationsPage'
 import AiAdminPanel from './AiAdminPanel'
 import DmBuilderPanel from './DmBuilderPanel'
 import AuditLogPanel from './AuditLogPanel'
+import LicensePanel from './LicensePanel'
 
 import './AdminPage.css'
 
@@ -23,6 +24,7 @@ type AdminSection =
   | 'ai'
   | 'dm'
   | 'audit'
+  | 'license'
 
 
 interface AdminSectionDefinition {
@@ -90,6 +92,13 @@ const adminSections: AdminSectionDefinition[] = [
     permission: null,
     description:
       'Journals: audit events and source password operations (read only).',
+  },
+  {
+    key: 'license',
+    labelKey: 'adminTabs.license',
+    permission: null,
+    description:
+      'License: stage, users, server fingerprint, installing a license file (I25).',
   },
 ]
 
@@ -206,6 +215,15 @@ function AdminPage() {
     ) {
       return (
         <AuditLogPanel />
+      )
+    }
+
+    if (
+      activeDefinition.key
+      === 'license'
+    ) {
+      return (
+        <LicensePanel />
       )
     }
 
