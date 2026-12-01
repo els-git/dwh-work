@@ -139,3 +139,22 @@
 .dm-sql-rows td {
   white-space: nowrap;
 }
+
+/* I26: editor of the query (CodeMirror) and the line with the result of the check while typing. */
+.dm-sql-editor {
+  width: 100%;
+}
+
+.dm-sql-status {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.dm-sql-status-ok {
+  color: var(--success);
+}
+
+.dm-sql-status-error {
+  color: var(--danger);
+  white-space: pre-wrap;
+}

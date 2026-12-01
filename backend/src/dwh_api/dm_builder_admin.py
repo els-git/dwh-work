@@ -16,6 +16,8 @@ Administration (ADMIN_INTEGRATION_MANAGE, checked by the middleware and again by
   POST /api/admin/integrations/dm/marts/{id}/delete          {confirm}: drop the mart table, deactivate (019)
   POST /api/admin/integrations/dm/sql/check                  I23: check a ready query under dwh_dm_sql_ro ->
                                                              ods tables, columns with mart types, first 50 rows
+  POST /api/admin/integrations/dm/sql/parse                  I26: check while typing (EXPLAIN without running,
+                                                             no data) -> ok / code, message, error position
   POST /api/admin/integrations/dm/versions/{id}/sql          I23: {sql_text, key, titles}: the server checks the
                                                              query again and saves the draft as a SQL version
   POST /api/admin/integrations/dm/run-requests               manual run request of a mart
@@ -386,6 +388,21 @@ def sql_check(payload: SqlCheck) -> dict:
                              "columns": [{"name": c.name, "source_type": c.source_type, "type": c.type,
                                           "problem": c.problem} for c in result.columns],
                              "rows": result.rows, "problems": result.problems})
+
+
+@admin_router.post("/sql/parse")
+def sql_parse(payload: SqlCheck) -> dict:
+    """I26: check of the editor while typing. A query error is an answer with ok=false and the position of the
+    error; only the role being unavailable is a refusal (503)."""
+    try:
+        with closing(sql_mart.connect(config.db_host, config.db_port, config.db_name, timeout_ms=5000)) as conn:
+            result = sql_mart.parse(conn, payload.sql_text)
+    except sql_mart.SqlMartError as exc:
+        raise HTTPException(status_code=503, detail=f"{exc.code}: {exc}") from exc
+    except psycopg.Error as exc:
+        raise HTTPException(status_code=503, detail=f"DM_SQL_CONNECT_FAILED: {sql_mart.ROLE} cannot connect") from exc
+    return {"ok": result.ok, "code": result.code, "message": result.message, "position": result.position,
+            "tables": result.tables}
 
 
 @admin_router.post("/versions/{version_id}/sql")

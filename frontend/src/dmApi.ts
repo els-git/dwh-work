@@ -264,6 +264,16 @@ export interface DmSqlCheck {
 }
 
 export const checkDmSql = (sqlText: string) => post<DmSqlCheck>(`${BASE}/sql/check`, { sql_text: sqlText })
+// I26: check while typing (the server explains the query without running it); errors come as ok=false with
+// the 0-based position of the error in the text.
+export interface DmSqlParse {
+  ok: boolean
+  code: string | null
+  message: string | null
+  position: number | null
+  tables: string[]
+}
+export const parseDmSql = (sqlText: string) => post<DmSqlParse>(`${BASE}/sql/parse`, { sql_text: sqlText })
 export const saveDmSql = (versionId: number, body: { sql_text: string, key: string, titles: Record<string, string> }) =>
   post<{ version_id: number, tables: string[], problems: string[] }>(`${BASE}/versions/${versionId}/sql`, body)
 export const getDmMartStatus = () => request<DmMartStatus[]>('/api/integrations/loads/marts')
