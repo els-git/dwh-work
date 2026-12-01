@@ -62,3 +62,7 @@
 **API «Отчётности» на базе E0** (`mart_view.py` без изменений, TestClient): список — витрина без ИИ `applications_v2` и витрина с ИИ; просмотр 25 строк; следующая страница; CSV; без сессии — 401; журнал — `MART_VIEW` с `mart_code`.
 
 Далее — шаг 3: E1 на копии `dwh` (`dwh_sql_package.py --package 042 --stage e1`) на выпуске с файлами пакета.
+
+### 6.1. Шаг 3 — E1 PASS (01.12.2026)
+
+Выпуск `2026.12.7`; `dwh_sql_package.py --package 042 --stage e1`: SHA256 файлов OK, check 041 на `dwh` 7/7; копия `dwh_i22_01_042_test` — `MIGRATION_042_DONE`, check 042 5/5, check 041 7/7, тест 042 `ALL_TESTS_PASS` (21 строка PASS), откат `ROLLBACK_042_DONE`, повторное применение, check 042 5/5; копия оставлена с 042; `E1_RESULT: PASS` (отчёт `/srv/dwh/incoming/e1_042_20261201_124437.txt`). Далее — шаг 4: E2 к `dwh`, диспетчер остановлен на время E2.
