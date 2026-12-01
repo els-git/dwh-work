@@ -808,5 +808,35 @@
       "label": "040",
       "expected": 4
     }
+  },
+  "042": {
+    "number": "042",
+    "owner": "dwh_admin",
+    "marker": "meta.mart_view_from_dm_mart()",
+    "copy_db": "dwh_i22_01_042_test",
+    "check_expected": 5,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/042_mart_view_without_ai.sql",
+      "sha256": "51059FB8DFDB1154D14831D71E370ABC5B07D3341E5C15894D0D3F3268C6B67C"
+    },
+    "down": {
+      "path": "database/migrations/042_mart_view_without_ai.down.sql",
+      "sha256": "117C6DA4DCD433811CF52F600AC60DBAF14A322474CCAF51C9985A95C514598B"
+    },
+    "check": {
+      "path": "database/checks/042_mart_view_without_ai_check.sql",
+      "sha256": "E840F67504470E19B36F0828EE56714C364DDA20940AFA27F36950E40776F4BA"
+    },
+    "test": {
+      "path": "database/tests/042_mart_view_without_ai_test.sql",
+      "sha256": "8DD5096B8E3E902B3C6901AA1F1EFB5E09B521D1D0088BC4587866F75B94500C"
+    },
+    "previous_check": {
+      "path": "database/checks/041_license_check.sql",
+      "sha256": "36964875018A3609942C864D9B27F8D524F0AC0DB263EA77E82500EE3DC22ED3",
+      "label": "041",
+      "expected": 7
+    }
   }
 }
