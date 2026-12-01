@@ -1,6 +1,9 @@
 // I26: editor of the query of a SQL mart (CodeMirror 6): highlighting, suggestions of ods tables and columns,
 // check while typing (the server explains the query without running it) with the error underlined, Ctrl+Z,
 // Shift+Alt+F -- format. Loaded on demand from DmBuilderPanel (a separate chunk of the build).
+// The editor lives in a shadow root of its host element: there CodeMirror adds its styles as constructed style
+// sheets (adoptedStyleSheets), which the Content-Security-Policy of the server (style-src 'self', I14-07) allows;
+// in the document itself it would add <style> elements, which the policy blocks (no frame, gutter, lists).
 import { useEffect, useRef } from 'react'
 import {
   autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap,
@@ -50,19 +53,19 @@ const highlight = HighlightStyle.define([
 const theme = EditorView.theme({
   '&': {
     color: 'var(--text-main)',
-    backgroundColor: 'var(--bg-main)',
-    border: '1px solid var(--border)',
+    backgroundColor: 'var(--bg-panel)',
+    border: '1px solid var(--text-muted)',
     borderRadius: '6px',
-    fontSize: '12px',
+    fontSize: '13px',
   },
   '&.cm-focused': { outline: '1px solid var(--accent)' },
   '.cm-content': {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     caretColor: 'var(--accent)',
-    minHeight: '200px',
+    minHeight: '240px',
   },
   '.cm-scroller': { maxHeight: '480px', overflow: 'auto' },
-  '.cm-gutters': { backgroundColor: 'var(--bg-panel)', color: 'var(--text-muted)', border: 'none' },
+  '.cm-gutters': { backgroundColor: 'var(--bg-panel-alt)', color: 'var(--text-muted)', border: 'none' },
   '.cm-activeLine': { backgroundColor: 'rgba(255, 255, 255, 0.04)' },
   '.cm-activeLineGutter': { backgroundColor: 'rgba(255, 255, 255, 0.06)' },
   '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--accent)' },
@@ -143,6 +146,10 @@ function SqlEditor({ value, tables, readOnly = false, placeholder = '', onChange
       return [{ from: range.from, to: range.to, severity: 'error', message: result.message ?? result.code ?? '' }]
     }
     const start = initial.current
+    const shadow = host.current.shadowRoot ?? host.current.attachShadow({ mode: 'open' })
+    shadow.replaceChildren()
+    const mount = document.createElement('div')
+    shadow.appendChild(mount)
     const state = EditorState.create({
       doc: start.value,
       extensions: [
@@ -170,7 +177,7 @@ function SqlEditor({ value, tables, readOnly = false, placeholder = '', onChange
         theme,
       ],
     })
-    const created = new EditorView({ state, parent: host.current })
+    const created = new EditorView({ state, parent: mount, root: shadow })
     view.current = created
     return () => {
       created.destroy()

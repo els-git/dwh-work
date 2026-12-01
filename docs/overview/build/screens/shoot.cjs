@@ -4,11 +4,15 @@ const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const F = require('./fx.cjs'); const X = require('./fx3.cjs');
 const dist = path.resolve(__dirname, '../../../../frontend/dist'); const OUT = path.resolve(process.argv[3] || __dirname + '/out'); fs.mkdirSync(OUT, { recursive: true });
+const CSP = (fs.readFileSync(path.resolve(__dirname, '../../../../deploy/nginx/dwh.conf'), 'utf8')
+  .match(/Content-Security-Policy "([^"]+)"/) || [])[1] || '';
 const srv = http.createServer((req, res) => {
   let p = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
   if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
   const type = p.endsWith('.js') ? 'text/javascript' : p.endsWith('.css') ? 'text/css' : p.endsWith('.svg') ? 'image/svg+xml' : p.endsWith('.png') ? 'image/png' : 'text/html';
-  res.writeHead(200, { 'Content-Type': type }); res.end(fs.readFileSync(p));
+  // The same Content-Security-Policy as nginx of the server (deploy/nginx/dwh.conf, I14-07): the screens are checked
+  // under the real restrictions (I26: the SQL editor must work without inline styles).
+  res.writeHead(200, { 'Content-Type': type, 'Content-Security-Policy': CSP }); res.end(fs.readFileSync(p));
 }).listen(4302);
 const routes = Object.assign({
   'GET /api/auth/me': () => F.me,
