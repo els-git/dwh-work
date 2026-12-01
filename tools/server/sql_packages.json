@@ -838,5 +838,35 @@
       "label": "041",
       "expected": 7
     }
+  },
+  "043": {
+    "number": "043",
+    "owner": "dwh_admin",
+    "marker": "app.report_chart",
+    "copy_db": "dwh_i27_043_test",
+    "check_expected": 6,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/043_report_charts.sql",
+      "sha256": "A97CDE3250685E307CC44C3F331A620696BA33F32744EF07359DB4BE49AD3218"
+    },
+    "down": {
+      "path": "database/migrations/043_report_charts.down.sql",
+      "sha256": "CFB255CDA11FD7968E65B6F6F85FC2829B22CA38DD1A771E4B49CC051956B9DF"
+    },
+    "check": {
+      "path": "database/checks/043_report_charts_check.sql",
+      "sha256": "F76E81207C2023A51DB81AD684AEEC72015766BD1ED5871EEA3FA0CF82E45DA8"
+    },
+    "test": {
+      "path": "database/tests/043_report_charts_test.sql",
+      "sha256": "573F347A11B70F86C853B9F8459DD1F70A82ED7F485D3539A170860607F41677"
+    },
+    "previous_check": {
+      "path": "database/checks/042_mart_view_without_ai_check.sql",
+      "sha256": "E840F67504470E19B36F0828EE56714C364DDA20940AFA27F36950E40776F4BA",
+      "label": "042",
+      "expected": 5
+    }
   }
 }
