@@ -142,7 +142,7 @@ function SavedReportsPanel() {
 
   function answerText(answer: AiReportAnswer): string {
     if (answer.status === 'DENIED') {
-      return t('ai.denied')
+      return t('savedReports.unavailable')
     }
     if (answer.status === 'OK') {
       return t('ai.reportRows', { count: answer.rows?.length ?? 0 })
@@ -220,7 +220,7 @@ function SavedReportsPanel() {
                         <tr key={r.report_id}>
                           <td title={r.question}>
                             {r.title}
-                            {r.is_allowed ? null : <small className="saved-closed"> — {t('ai.denied')}</small>}
+                            {r.is_allowed ? null : <small className="saved-closed"> — {t('savedReports.unavailable')}</small>}
                           </td>
                           <td>{r.owner_username}</td>
                           <td>{formatDateTime(r.created_at)}</td>

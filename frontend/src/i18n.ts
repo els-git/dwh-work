@@ -456,6 +456,7 @@ const resources = {
       },
       "savedReports": {
         "tab": "My and shared reports",
+        "unavailable": "The marts of the report were deleted or are not granted to your role.",
         "hint": "Reports saved from the AI assistant. A report keeps its description and query and runs again with your rights; personal folders are seen only by their owner.",
         "noFolders": "No folders yet. Create one here or save a report from the assistant chat.",
         "emptyFolder": "The folder is empty.",
@@ -2003,6 +2004,7 @@ const resources = {
       },
       "savedReports": {
         "tab": "Мои и общие отчёты",
+        "unavailable": "Витрины отчёта удалены или не выданы вашей роли.",
         "hint": "Отчёты, сохранённые из ИИ-помощника. Отчёт хранит описание и запрос и выполняется заново с вашими правами; личные папки видит только владелец.",
         "noFolders": "Папок пока нет. Создайте папку здесь или сохраните отчёт из чата помощника.",
         "emptyFolder": "В папке нет отчётов.",
@@ -3550,6 +3552,7 @@ const resources = {
       },
       "savedReports": {
         "tab": "Mənim və ümumi hesabatlar",
+        "unavailable": "Hesabatın vitrinləri silinib və ya rolunuza verilməyib.",
         "hint": "Süni intellekt köməkçisindən saxlanılmış hesabatlar. Hesabat təsviri və sorğunu saxlayır və sizin hüquqlarınızla yenidən icra olunur; şəxsi qovluqları yalnız sahibi görür.",
         "noFolders": "Hələ qovluq yoxdur. Burada yaradın və ya köməkçinin söhbətindən hesabatı saxlayın.",
         "emptyFolder": "Qovluqda hesabat yoxdur.",

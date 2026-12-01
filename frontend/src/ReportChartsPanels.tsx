@@ -32,7 +32,7 @@ export function ChartBody({ panel, answer, size, selected, onPick, onExport }: {
     return <p className="loads-muted report-chart-state">{t('charts.loading')}</p>
   }
   if (answer.status !== 'OK' || !answer.data) {
-    return <p className="report-chart-state report-chart-error">{answer.status === 'DENIED' ? t('ai.denied') : answer.message ?? answer.code}</p>
+    return <p className="report-chart-state report-chart-error">{answer.status === 'DENIED' ? t('savedReports.unavailable') : answer.message ?? answer.code}</p>
   }
   const data = answer.data
   if (data.type === 'KPI') {
