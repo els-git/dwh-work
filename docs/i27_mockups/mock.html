@@ -1,0 +1,94 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>I27 макет</title>
+<script src="node_modules/echarts/dist/echarts.min.js"></script>
+<style>
+:root{--bg-main:#071827;--bg-sidebar:#081d30;--bg-panel:#0d263d;--bg-panel-alt:#102d48;--bg-hover:#143653;--border:#1d405d;--border-soft:#17364f;--text-main:#fff;--text-secondary:#b8c8d8;--text-muted:#7991a8;--accent:#f28c28;--accent-soft:rgba(242,140,40,.13);--success:#54c995}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-main);color:var(--text-main);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+.app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+.side{background:var(--bg-sidebar);border-right:1px solid var(--border);padding:14px 8px}
+.logo{display:flex;gap:10px;align-items:center;padding:0 6px 14px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.logo b{display:block;font-size:13px}.logo small{color:var(--text-muted);font-size:10px}
+.logo i{width:30px;height:30px;border:2px solid var(--accent);border-radius:6px;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--accent)}
+.nav a{display:block;padding:8px 10px;border-radius:6px;margin-bottom:6px;color:var(--text-secondary);font-weight:600}
+.nav a.on{background:var(--accent-soft);color:var(--accent)}.nav a.blk{background:#123553;color:#fff}
+.main{padding:0 22px 30px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--border);padding-top:14px}
+.tabs span{padding:0 4px 10px;color:var(--text-secondary);font-size:12px;font-weight:600}.tabs .on{color:var(--accent);border-bottom:2px solid var(--accent)}
+h2{font-size:17px;margin:22px 0 6px}.muted{color:var(--text-muted)}
+.grid{display:grid;grid-template-columns:240px 1fr;gap:16px;margin-top:14px}
+.folder{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:6px}.folder.on{border-color:var(--accent)}.folder small{color:var(--text-muted);display:block}
+table{width:100%;border-collapse:collapse;background:var(--bg-panel);border:1px solid var(--border);border-radius:6px}
+th{color:var(--accent);font-size:10px;text-transform:uppercase;text-align:left;padding:9px 10px;border-bottom:1px solid var(--border)}
+td{padding:8px 10px;border-bottom:1px solid var(--border-soft);font-size:11.5px;color:var(--text-secondary)}
+.btn{display:inline-block;border:1px solid var(--border);border-radius:5px;padding:5px 11px;font-size:11px;color:#fff;background:var(--bg-panel-alt);margin-left:6px}
+.btn.acc{border-color:var(--accent);color:var(--accent)}.btn.pri{background:var(--accent);border-color:var(--accent);color:#1a0d00;font-weight:600}
+.new{outline:2px dashed var(--accent);outline-offset:3px}
+.panels{display:grid;gap:14px;margin:12px 0}.panels.row{grid-template-columns:1fr 1fr}
+.panel{background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.ph b{font-size:13px}
+.chart{height:300px}.hint{font-size:11px;color:var(--text-muted)}
+.chip{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:2px 9px;font-size:11px;margin-left:8px}
+.overlay{position:fixed;inset:0;background:rgba(2,10,18,.72);display:grid;place-items:center}
+.dlg{width:980px;background:var(--bg-panel);border:1px solid var(--border);border-radius:10px;padding:18px 20px}
+.dlg h3{margin:0 0 4px;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;margin:8px 0 12px}.seg span{padding:6px 12px;font-size:12px;color:var(--text-secondary)}.seg .on{background:var(--accent-soft);color:var(--accent)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--bg-panel-alt)}
+.card h4{margin:0 0 10px;font-size:13px}
+.f{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;align-items:center;margin-bottom:7px;font-size:12px;color:var(--text-secondary)}
+.sel{border:1px solid var(--border);background:var(--bg-main);border-radius:5px;padding:5px 8px;color:#fff;font-size:12px}
+.types{display:flex;gap:6px;flex-wrap:wrap}.types span{border:1px solid var(--border);border-radius:5px;padding:4px 8px;font-size:11px;color:var(--text-secondary)}.types .on{border-color:var(--accent);color:var(--accent)}
+.chk{font-size:12px;color:var(--text-secondary);margin-top:6px}.chk b{color:var(--accent)}
+.foot{display:flex;justify-content:flex-end;gap:4px;margin-top:14px}
+</style></head><body>
+<div class="app"><aside class="side"><div class="logo"><i>A</i><div><b>Хранилище данных</b><small>Центр управления</small></div></div>
+<nav class="nav"><a class="blk">Загрузки</a><a class="on">Отчёты</a><a>Администрирование</a></nav></aside>
+<main class="main" id="main"></main></div>
+<script>
+const S=new URLSearchParams(location.search).get('s')||'1';
+const M=document.getElementById('main');
+const months=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+const ch={'Онлайн':[310,340,360,390,420,455,470,500,520,560,590,640],'Отделение':[420,410,430,440,450,445,460,470,465,480,490,500],'Партнёр':[90,95,110,120,130,135,150,155,170,180,190,210]};
+const pal=['#f28c28','#4d9de0','#54c995','#b28dff','#ffb454','#6fd3d3','#ff6b6b'];
+const tx={color:'#b8c8d8'};
+const head=`<div class="tabs"><span class="on">Мои и общие отчёты</span><span>Витрины</span></div>`;
+const folders=`<div><div class="folder"><b>Общая папка кредиты</b><small>общая · 1</small></div><div class="folder on"><b>Личная папка кредиты</b><small>личная · 2</small></div></div>`;
+const list=(mark)=>`<table><tr><th>Название</th><th>Владелец</th><th>Создан</th><th></th></tr>
+<tr><td style="color:#fff">Сумма выданных кредитов за 2026 год по месяцам, каналам и филиалам</td><td>superadmin</td><td>01.12.2026 15:10</td><td style="text-align:right;white-space:nowrap"><span class="btn">Открыть</span><span class="btn acc ${mark?'new':''}">График</span><span class="btn">Удалить</span></td></tr>
+<tr><td style="color:#fff">Дай список кредитных заявок клиента за последние 6 месяцев</td><td>superadmin</td><td>30.11.2026 16:00</td><td style="text-align:right;white-space:nowrap"><span class="btn">Открыть</span><span class="btn acc">График</span><span class="btn">Удалить</span></td></tr></table>`;
+function bars(el,sel){const c=echarts.init(el,null,{renderer:'svg'});c.setOption({color:pal,textStyle:tx,grid:{left:50,right:16,top:34,bottom:28},legend:{top:0,textStyle:tx},tooltip:{},
+ xAxis:{type:'category',data:months,axisLine:{lineStyle:{color:'#1d405d'}},axisLabel:tx},yAxis:{type:'value',name:'тыс. ₼',nameTextStyle:tx,splitLine:{lineStyle:{color:'#17364f'}},axisLabel:tx},
+ series:Object.entries(ch).map(([n,d],i)=>({name:n,type:'bar',stack:'s',data:d.map((v,j)=>({value:v,itemStyle:sel&&!(j===9&&i===0)?{opacity:.35}:{}})),
+   itemStyle:{borderRadius:i===2?[3,3,0,0]:0}}))})}
+function pie(el,title,data,ring,small){const c=echarts.init(el,null,{renderer:'svg'});c.setOption({color:pal,textStyle:tx,tooltip:{formatter:'{b}: {c} ({d}%)'},legend:small?{orient:'vertical',right:0,top:'middle',textStyle:tx,itemWidth:10,itemHeight:8}:{orient:'vertical',right:'12%',top:'middle',textStyle:tx},
+ series:[{type:'pie',radius:ring?['45%','70%']:(small?'80%':'70%'),center:[small?'32%':'42%','52%'],label:small?{show:false}:{color:'#fff',formatter:'{d}%'},itemStyle:{borderColor:'#0d263d',borderWidth:2},data}]})}
+const branches=[{name:'Головной',value:212},{name:'Ясамал',value:118},{name:'Наримановский',value:96},{name:'Гянджа',value:64},{name:'Сумгаит',value:41},{name:'Прочие',value:29}];
+const table=`<table style="margin-top:4px"><tr><th>Месяц</th><th>Канал</th><th>Филиал</th><th>Сумма выдачи</th></tr><tr><td>2026-10</td><td>Онлайн</td><td>Головной</td><td>212 400,00</td></tr><tr><td>2026-10</td><td>Онлайн</td><td>Ясамал</td><td>118 050,00</td></tr><tr><td>2026-10</td><td>Отделение</td><td>Гянджа</td><td>64 300,00</td></tr></table>`;
+const repHead=`<h2 style="font-size:14px">Сумма выданных кредитов за 2026 год по месяцам, каналам и филиалам</h2><div class="muted">Строк: 1 248 · <span class="btn">Скачать CSV</span><span class="btn acc">Настроить графики</span></div>`;
+if(S==='1'){M.innerHTML=head+`<h2>Мои и общие отчёты</h2><div class="muted">Отчёты, сохранённые из ИИ-помощника. Кнопка «График» — настройка до двух графиков отчёта.</div><div class="grid">${folders}<div><div style="margin-bottom:8px"><b>Личная папка кредиты</b> <span class="muted">личная · Владелец: superadmin</span></div>${list(true)}</div></div>`}
+if(S==='2'){M.innerHTML=head+`<h2>Мои и общие отчёты</h2><div class="grid">${folders}<div>${list(false)}</div></div>
+<div class="overlay"><div class="dlg"><h3>Графики отчёта</h3><div class="muted">Сумма выданных кредитов за 2026 год по месяцам, каналам и филиалам · поля отчёта: month, channel, branch, credit_amount</div>
+<div><span class="muted">Расположение:</span> <div class="seg"><span class="on">Одна под другой</span><span>Рядом</span></div></div>
+<div class="cols"><div class="card"><h4>Панель 1</h4>
+<div class="f">Заголовок<span class="sel">Выдача по месяцам и каналам</span></div>
+<div class="f">Тип<div class="types"><span class="on">Столбцы</span><span>Гориз. столбцы</span><span>Линия</span><span>Область</span><span>Круговая</span><span>Кольцо</span><span>Показатель</span></div></div>
+<div class="f">По оси<span class="sel">month (дата) ▾ &nbsp; шаг: Месяц ▾</span></div>
+<div class="f">Разбивка<span class="sel">channel ▾ &nbsp; ☑ с накоплением</span></div>
+<div class="f">Величина<span class="sel">Сумма ▾ &nbsp; credit_amount ▾</span></div>
+<div id="p1" style="height:170px;margin-top:6px"></div></div>
+<div class="card"><h4>Панель 2 <span class="muted" style="font-weight:400">(необязательно)</span></h4>
+<div class="f">Заголовок<span class="sel">Доли филиалов</span></div>
+<div class="f">Тип<div class="types"><span>Столбцы</span><span>Гориз. столбцы</span><span>Линия</span><span>Область</span><span class="on">Круговая</span><span>Кольцо</span><span>Показатель</span></div></div>
+<div class="f">По оси<span class="sel">branch ▾</span></div>
+<div class="f">Величина<span class="sel">Сумма ▾ &nbsp; credit_amount ▾</span></div>
+<div class="chk">☑ <b>Связать с кликом по панели 1</b> — показывать доли за выбранный столбец (месяц и канал); без отметки — за все данные отчёта</div>
+<div id="p2" style="height:150px;margin-top:6px"></div></div></div>
+<div class="foot"><span class="btn">Удалить графики</span><span class="btn">Отмена</span><span class="btn pri">Сохранить</span></div></div></div>`;
+ bars(document.getElementById('p1'),false);pie(document.getElementById('p2'),'',branches,false,true)}
+if(S==='3'){M.innerHTML=head+repHead+`<div class="panels"><div class="panel"><div class="ph"><b>Выдача по месяцам и каналам</b><span><span class="hint">нажмите на столбец — панель 2 покажет доли за него</span><span class="btn">PNG</span></span></div><div id="c1" class="chart"></div></div>
+<div class="panel"><div class="ph"><b>Доли филиалов<span class="chip">Окт · Онлайн ✕</span></b><span><span class="hint">560 тыс. ₼ = 100 %</span><span class="btn">PNG</span></span></div><div id="c2" class="chart" style="height:260px"></div></div></div>`+table;
+ bars(document.getElementById('c1'),true);pie(document.getElementById('c2'),'',branches,false)}
+if(S==='4'){M.innerHTML=head+repHead+`<div class="panels row"><div class="panel"><div class="ph"><b>Доли каналов в выдаче за год</b><span class="btn">PNG</span></div><div id="c1" class="chart"></div></div>
+<div class="panel"><div class="ph"><b>Доли филиалов в выдаче за год</b><span class="btn">PNG</span></div><div id="c2" class="chart"></div></div></div>`+table;
+ pie(document.getElementById('c1'),'',[{name:'Онлайн',value:5555},{name:'Отделение',value:5460},{name:'Партнёр',value:1735}],true);
+ pie(document.getElementById('c2'),'',[{name:'Головной',value:4210},{name:'Ясамал',value:2380},{name:'Наримановский',value:1960},{name:'Гянджа',value:1450},{name:'Сумгаит',value:1040},{name:'Прочие',value:1710}],false)}
+</script></body></html>
