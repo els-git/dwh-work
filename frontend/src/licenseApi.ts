@@ -61,3 +61,16 @@ export function getLicense(): Promise<LicenseState> {
 export function installLicense(document: string): Promise<LicenseState> {
   return request<LicenseState>('/api/admin/license', { method: 'POST', body: JSON.stringify({ document }) })
 }
+
+// The screen "License" tells the warning strip about a new license at once (the strip polls only every 10 minutes).
+const LICENSE_CHANGED = 'dwh-license-changed'
+
+export function announceLicenseStatus(status: LicenseStatus): void {
+  window.dispatchEvent(new CustomEvent<LicenseStatus>(LICENSE_CHANGED, { detail: status }))
+}
+
+export function onLicenseStatus(listener: (status: LicenseStatus) => void): () => void {
+  const handler = (event: Event) => listener((event as CustomEvent<LicenseStatus>).detail)
+  window.addEventListener(LICENSE_CHANGED, handler)
+  return () => window.removeEventListener(LICENSE_CHANGED, handler)
+}

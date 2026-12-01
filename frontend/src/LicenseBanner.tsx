@@ -1,9 +1,10 @@
 // I25: warning strip above the workspace. Administrators see every stage except OK; other users see only the
-// stages that limit them (RESTRICTED, STOPPED). Polled every 10 minutes.
+// stages that limit them (RESTRICTED, STOPPED). Polled every 10 minutes and updated at once when a license is
+// installed on the screen "License".
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getLicenseStatus, type LicenseStatus } from './licenseApi'
+import { getLicenseStatus, onLicenseStatus, type LicenseStatus } from './licenseApi'
 import './LicensePanel.css'
 
 function LicenseBanner({ administrator }: { administrator: boolean }) {
@@ -19,9 +20,11 @@ function LicenseBanner({ administrator }: { administrator: boolean }) {
     }
     read()
     const timer = window.setInterval(read, 600_000)
+    const stopListening = onLicenseStatus(next => { if (alive) setStatus(next) })
     return () => {
       alive = false
       window.clearInterval(timer)
+      stopListening()
     }
   }, [])
 

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getLicense, installLicense, type LicenseState } from './licenseApi'
+import { announceLicenseStatus, getLicense, installLicense, type LicenseState } from './licenseApi'
 import './LicensePanel.css'
 
 function LicensePanel() {
@@ -41,7 +41,9 @@ function LicensePanel() {
     try {
       const text = await file.text()
       loadSeq.current += 1
-      setState(await installLicense(text))
+      const installed = await installLicense(text)
+      setState(installed)
+      announceLicenseStatus(installed)
       setNotice(t('license.installed'))
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : String(exc))
