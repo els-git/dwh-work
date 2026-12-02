@@ -31,6 +31,7 @@ from dwh_api.ai_assistant import router as ai_assistant_router
 from dwh_api.saved_reports import router as saved_reports_router
 from dwh_api.report_charts import router as report_charts_router
 from dwh_api.mart_view import router as mart_view_router
+from dwh_api.mart_charts import router as mart_charts_router
 from dwh_api.dm_builder_admin import admin_router as dm_builder_admin_router, view_router as dm_mart_view_router
 from dwh_api.server_load import router as server_load_router, start_sampling as start_server_load_sampling
 from dwh_api.audit_log_view import router as audit_log_router
@@ -771,6 +772,7 @@ app.include_router(user_catalog_router)
 app.include_router(ai_assistant_router)
 app.include_router(saved_reports_router)
 app.include_router(report_charts_router)
+app.include_router(mart_charts_router)
 app.include_router(mart_view_router)
 app.include_router(dm_builder_admin_router)
 app.include_router(dm_mart_view_router)
