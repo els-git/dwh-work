@@ -297,34 +297,30 @@ function MartViewPanel() {
                         </div>
                       )
                     })}
-                    <div className="loads-actions">
+                    {/* One row (wish of the user 02.12.2026): filter, apply, chart, format, download. */}
+                    <div className="loads-actions mart-export">
                       <button type="button" disabled={busy || draft.length >= 20} onClick={addFilter}>{t('martView.addFilter')}</button>
                       <button type="submit" disabled={busy}>{t('martView.apply')}</button>
+                      {charts?.can_edit && page.total > 0
+                        ? (
+                            <button type="button" className="saved-chart-button" onClick={() => setChartsOpen(true)}>
+                              {charts.panels?.length ? t('charts.configure') : t('charts.button')}
+                            </button>
+                          )
+                        : null}
+                      <select value={format} onChange={e => setFormat(e.target.value as MartExportFormat)}>
+                        {FORMATS.map(fmt => (
+                          <option key={fmt} value={fmt}>
+                            {fmt}{page.total > page.export_limits[fmt] ? ` — ${t('martView.overLimit', { limit: number(page.export_limits[fmt]) })}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" disabled={busy || page.total === 0} onClick={() => void download()}>
+                        {t('martView.download', { rows: number(page.total) })}
+                      </button>
                     </div>
                   </form>
 
-                  <div className="loads-actions mart-export">
-                    <select value={format} onChange={e => setFormat(e.target.value as MartExportFormat)}>
-                      {FORMATS.map(fmt => (
-                        <option key={fmt} value={fmt}>
-                          {fmt}{page.total > page.export_limits[fmt] ? ` — ${t('martView.overLimit', { limit: number(page.export_limits[fmt]) })}` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <button type="button" disabled={busy || page.total === 0} onClick={() => void download()}>
-                      {t('martView.download', { rows: number(page.total) })}
-                    </button>
-                  </div>
-
-                  {charts?.can_edit && page.total > 0
-                    ? (
-                        <div className="loads-actions">
-                          <button type="button" className="saved-chart-button" onClick={() => setChartsOpen(true)}>
-                            {charts.panels?.length ? t('charts.configure') : t('charts.button')}
-                          </button>
-                        </div>
-                      )
-                    : null}
                   {charts?.panels?.length && page.total > 0
                     ? <MartCharts settings={charts} viewId={page.view_id} code={selected.object_name} />
                     : null}
