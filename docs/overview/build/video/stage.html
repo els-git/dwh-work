@@ -18,6 +18,8 @@
   @keyframes drift { to { background-position: 0 800px, 0 800px; } }
   .glow { position: absolute; width: 520px; height: 520px; border-radius: 50%; filter: blur(110px); opacity: .35; }
   #g1 { background: #ff971c; left: -120px; top: 640px; animation: float 9s ease-in-out infinite alternate; }
+  body.run #grid { animation: drift 40s linear infinite, gridBeat 1.7778s .889s ease-out infinite; }
+  @keyframes gridBeat { 0% { opacity: .24; } 60%, 100% { opacity: .13; } }
   #g2 { background: #2f7fd0; right: -80px; top: -120px; animation: float 11s ease-in-out infinite alternate-reverse; }
   @keyframes float { to { transform: translate(140px, -80px) scale(1.2); } }
 
@@ -44,7 +46,7 @@
   .h1 em { font-style: normal; color: var(--acc); }
   @keyframes up { to { transform: none; } }
   .bar { height: 6px; width: 0; background: var(--acc); border-radius: 3px; margin: 34px 0 30px; }
-  .on .bar { animation: bar .8s .5s cubic-bezier(.2,.9,.2,1) forwards; }
+  .on .bar { animation: bar .8s .44s cubic-bezier(.2,.9,.2,1) forwards; }
   @keyframes bar { to { width: 140px; } }
   .sub { font-size: 29px; line-height: 1.35; color: var(--mut); opacity: 0; transform: translateY(20px); }
   .on .sub { animation: fade .7s .7s ease forwards; }
@@ -67,11 +69,11 @@
 
   /* intro words */
   #intro .word { position: absolute; font-size: 54px; font-weight: 700; color: #8fb0cf; opacity: 0; }
-  #intro.on .word { animation: wordFly 2.6s cubic-bezier(.3,.1,.2,1) forwards; }
+  #intro.on .word { animation: wordFly 2.67s cubic-bezier(.3,.1,.2,1) forwards; }
   @keyframes wordFly { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: 1; transform: none; }
                        70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
   #intro .q { position: absolute; width: 100%; top: 400px; text-align: center; font-size: 92px; font-weight: 800; opacity: 0; }
-  #intro.on .q { animation: qIn 1.4s 2.2s cubic-bezier(.2,.9,.2,1) forwards; }
+  #intro.on .q { animation: qIn 1.2s 2.67s cubic-bezier(.2,.9,.2,1) forwards; }
   @keyframes qIn { from { opacity: 0; transform: scale(1.3); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
   #intro .q em { font-style: normal; color: var(--acc); }
 
@@ -88,14 +90,14 @@
   #outro.on img { animation: logo 1s cubic-bezier(.2,1.4,.3,1) forwards; }
   @keyframes logo { to { opacity: 1; transform: none; } }
   #outro .name { font-size: 120px; font-weight: 900; letter-spacing: .04em; opacity: 0; }
-  #outro.on .name { animation: fade .8s .4s ease forwards; }
+  #outro.on .name { animation: fade .8s .44s ease forwards; }
   #outro .tag { font-size: 40px; color: var(--mut); opacity: 0; }
-  #outro.on .tag { animation: fade .8s .8s ease forwards; }
+  #outro.on .tag { animation: fade .8s .89s ease forwards; }
   #outro .cta { margin-top: 18px; font-size: 32px; font-weight: 700; color: #111; background: var(--acc); padding: 18px 44px; border-radius: 40px; opacity: 0; }
-  #outro.on .cta { animation: fade .6s 1.4s ease forwards, pulse 1.6s 2s ease-in-out infinite; }
+  #outro.on .cta { animation: fade .6s 1.78s ease forwards, pulse 1.7778s 2.67s ease-in-out infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 18px rgba(255,151,28,.0), 0 0 40px rgba(255,151,28,.6); } }
   #outro .brand { font-size: 24px; letter-spacing: .4em; color: var(--acc); opacity: 0; }
-  #outro.on .brand { animation: fade .8s 1.1s ease forwards; }
+  #outro.on .brand { animation: fade .8s 1.33s ease forwards; }
 </style>
 </head>
 <body>
@@ -151,10 +153,10 @@
   <div class="head" style="top:250px"><div class="kicker">Безопасность</div>
     <div class="h1" data-words="Защищено <em>по&nbsp;умолчанию</em>"></div><div class="bar"></div>
     <div class="badges">
-      <div class="badge" style="animation-delay:.9s"><b>●</b>Роли и права</div>
-      <div class="badge" style="animation-delay:1.1s"><b>●</b>Вход через домен</div>
-      <div class="badge" style="animation-delay:1.3s"><b>●</b>Журнал аудита</div>
-      <div class="badge" style="animation-delay:1.5s"><b>●</b>Шифрование паролей</div>
+      <div class="badge" style="animation-delay:.89s"><b>●</b>Роли и права</div>
+      <div class="badge" style="animation-delay:1.33s"><b>●</b>Вход через домен</div>
+      <div class="badge" style="animation-delay:1.78s"><b>●</b>Журнал аудита</div>
+      <div class="badge" style="animation-delay:2.22s"><b>●</b>Шифрование паролей</div>
     </div></div>
   <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><img class="shot" src="img/16_audit.jpg"></div></div>
 </div>
@@ -183,19 +185,22 @@ document.querySelectorAll('.h1[data-words]').forEach(h => {
 });
 
 // clip: [file start second, playback rate]; cam: [second in scene, scale, x%, y%] camera moves inside the window.
+// Music: Wayne Jones — Connection from 14.26 s, 135 BPM (beat 0.4444 s, bar 1.7778 s); the first downbeat is at 0.889 s
+// of the video. Scene changes, camera moves and the reveal of elements fall on beats and bars.
+const BAR = 1.7778, DOWN = 0.889, bar = n => +(DOWN + n * BAR).toFixed(3);
 const TIMELINE = [
-  { id: 'intro',     at: 0.0,  dur: 4.6 },
-  { id: 's-sources', at: 4.6,  dur: 5.0 },
-  { id: 's-loads',   at: 9.6,  dur: 6.8, clip: ['loads', 1.0], cam: [[3.6, 1.55, 80, 30], [5.8, 1.0, 50, 50]] },
-  { id: 's-sql',     at: 16.4, dur: 7.4, clip: ['sql', 1.45], cam: [[0.6, 1.35, 45, 40], [4.6, 1.0, 50, 50]] },
-  { id: 's-charts',  at: 23.8, dur: 11.4, clip: ['charts', 1.85], cam: [[8.6, 1.45, 45, 55], [10.6, 1.0, 50, 50]] },
-  { id: 's-ai',      at: 35.2, dur: 7.4, clip: ['ai', 1.35], cam: [[4.4, 1.5, 88, 45]] },
-  { id: 's-sec',     at: 42.6, dur: 5.4 },
-  { id: 'outro',     at: 48.0, dur: 5.0 },
+  { id: 'intro',     at: 0,       dur: bar(2) },
+  { id: 's-sources', at: bar(2),  dur: 3 * BAR },
+  { id: 's-loads',   at: bar(5),  dur: 4 * BAR, clip: ['loads', 1.05], cam: [[2 * BAR, 1.55, 72, 32], [3.75 * BAR, 1.0, 50, 50]] },
+  { id: 's-sql',     at: bar(9),  dur: 4 * BAR, clip: ['sql', 1.45], cam: [[0.444, 1.35, 45, 40], [3 * BAR, 1.0, 50, 50]] },
+  { id: 's-charts',  at: bar(13), dur: 7 * BAR, clip: ['charts', 1.6], cam: [[5.5 * BAR, 1.45, 45, 55], [6.75 * BAR, 1.0, 50, 50]] },
+  { id: 's-ai',      at: bar(20), dur: 4 * BAR, clip: ['ai', 1.3], cam: [[2.5 * BAR, 1.5, 88, 45]] },
+  { id: 's-sec',     at: bar(24), dur: 3 * BAR },
+  { id: 'outro',     at: bar(27), dur: 4 * BAR },
 ];
 window.STAGE = { TIMELINE, started: null, done: false };
 window.startStage = (clips) => {
-  const t0 = performance.now(); window.STAGE.started = Date.now();
+  const t0 = performance.now(); window.STAGE.started = Date.now(); document.body.classList.add('run');
   const at = (sec, fn) => setTimeout(fn, Math.max(0, t0 + sec * 1000 - performance.now()));
   TIMELINE.forEach((s, i) => {
     const el = document.getElementById(s.id);
@@ -209,8 +214,9 @@ window.startStage = (clips) => {
       cam.style.transformOrigin = `${x}% ${y}%`; cam.style.transform = `scale(${scale})`;
     }));
     if (i + 1 < TIMELINE.length) {
-      at(s.at + s.dur - 0.45, () => { const sw = document.getElementById('sweep'); sw.classList.remove('go'); void sw.offsetWidth; sw.classList.add('go'); });
-      at(s.at + s.dur - 0.25, () => { el.classList.remove('enter'); el.classList.add('leave'); });
+      // the sweep covers the middle of the screen right on the downbeat of the cut
+      at(s.at + s.dur - 0.3, () => { const sw = document.getElementById('sweep'); sw.classList.remove('go'); void sw.offsetWidth; sw.classList.add('go'); });
+      at(s.at + s.dur - 0.12, () => { el.classList.remove('enter'); el.classList.add('leave'); });
       at(s.at + s.dur + 0.4, () => { el.classList.remove('on', 'leave'); if (video) video.pause(); });
     }
   });
