@@ -276,3 +276,9 @@
   padding-top: 8px;
   border-top: 1px solid var(--border-soft);
 }
+
+.report-chart-toggle.on {
+  border-color: #3f9cf0;
+  background: #17456d;
+  color: #fff;
+}
