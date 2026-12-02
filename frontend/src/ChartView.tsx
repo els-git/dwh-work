@@ -23,13 +23,15 @@ export interface ChartViewProps {
   language: string
   names: { other: string, empty: string, value: string }
   selected?: ChartFilter | null
+  // I28: values written on the chart (not only in the tooltip).
+  showValues?: boolean
   onPick?: (filter: ChartFilter) => void
   // Gives the parent a function that saves the chart as PNG under the given file name.
   onExport?: (save: ((fileName: string) => void) | null) => void
 }
 
 function buildOption(props: ChartViewProps): echarts.EChartsCoreOption {
-  const { panel, data, language, names, selected } = props
+  const { panel, data, language, names, selected, showValues } = props
   const labels = data.categories.map(c => categoryLabel(c, data.date_step, language, names))
   const seriesName = (name: string | null) => (name === OTHER ? names.other : name === null ? (panel.series ? names.empty : names.value) : name)
   const fmt = (v: unknown) => valueLabel(typeof v === 'number' ? v : null, language)
@@ -56,7 +58,8 @@ function buildOption(props: ChartViewProps): echarts.EChartsCoreOption {
         type: 'pie',
         radius: panel.type === 'DONUT' ? ['40%', '62%'] : '62%',
         center: ['50%', '45%'],
-        label: { color: '#fff', formatter: (p: { percent: number }) => share(p.percent) },
+        label: { color: '#fff', formatter: (p: { value: number, percent: number }) => (
+          showValues ? `${fmt(p.value)}\n${share(p.percent)}` : share(p.percent)) },
         minShowLabelAngle: 12,
         itemStyle: { borderColor: PANEL, borderWidth: 2 },
         data: labels.map((name, i) => ({ name, value: values[i] ?? 0 })),
@@ -66,6 +69,12 @@ function buildOption(props: ChartViewProps): echarts.EChartsCoreOption {
   const horizontal = panel.type === 'HBAR'
   const kind = panel.type === 'LINE' || panel.type === 'AREA' ? 'line' : 'bar'
   const stack = panel.stacked && panel.type !== 'LINE' ? 'all' : undefined
+  const labelAt = horizontal ? 'right' : stack ? 'inside' : 'top'
+  const upright = !horizontal && !stack && data.categories.length > 6
+  // Values on the chart are short (150 тыс.); the tooltip keeps the full value.
+  const short = (v: unknown) => (typeof v === 'number'
+    ? v.toLocaleString(language, { notation: 'compact', maximumFractionDigits: 1 })
+    : valueLabel(null, language))
   const pickedX = selected?.x
   const pickedS = selected?.has_series ? selected.series : undefined
   const category = { type: 'category', data: labels, axisLine: { lineStyle: { color: AXIS } }, axisLabel: { color: TEXT } }
@@ -82,7 +91,14 @@ function buildOption(props: ChartViewProps): echarts.EChartsCoreOption {
       type: kind,
       stack,
       areaStyle: panel.type === 'AREA' ? { opacity: 0.35 } : undefined,
-      showSymbol: kind === 'line' ? data.categories.length <= 40 : undefined,
+      showSymbol: kind === 'line' ? data.categories.length <= 40 || showValues : undefined,
+      label: showValues
+        ? { show: true, position: labelAt, color: stack ? '#fff' : TEXT, fontSize: 11,
+            // Many vertical bars: the label is turned upright so that neighbours do not overlap.
+            ...(upright ? { rotate: 90, align: 'left', verticalAlign: 'middle', distance: 6 } : {}),
+            formatter: (p: { value: unknown }) => (p.value === null || p.value === 0 ? '' : short(p.value)) }
+        : undefined,
+      labelLayout: showValues ? { hideOverlap: true } : undefined,
       data: s.values.map((v, i) => {
         const dim = selected !== null && selected !== undefined
           && !(data.categories[i] === pickedX && (pickedS === undefined || s.name === pickedS))

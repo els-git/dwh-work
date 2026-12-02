@@ -18,16 +18,38 @@ interface Props {
   fileBase: string
 }
 
+// The viewer's choice of values on a panel is kept in the browser only (a convenience, the page works without it).
+const VALUES_KEY = 'dwh.charts.values'
+
+function readValues(): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(VALUES_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, boolean> : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeValues(values: Record<string, boolean>) {
+  try {
+    window.localStorage.setItem(VALUES_KEY, JSON.stringify(values))
+  } catch {
+    // storage is not available: the choice lives until the page is closed
+  }
+}
+
 interface PanelState {
   answer: ChartAnswer | null
   error: string | null
 }
 
-export function ChartBody({ panel, answer, size, selected, onPick, onExport }: {
+export function ChartBody({ panel, answer, size, selected, showValues, onPick, onExport }: {
   panel: ChartPanel
   answer: ChartAnswer | null
   size: 'large' | 'small'
   selected?: ChartFilter | null
+  showValues?: boolean
   onPick?: (filter: ChartFilter) => void
   onExport?: (save: ((fileName: string) => void) | null) => void
 }) {
@@ -50,7 +72,7 @@ export function ChartBody({ panel, answer, size, selected, onPick, onExport }: {
       <Suspense fallback={<p className="loads-muted report-chart-state">{t('charts.loading')}</p>}>
         <ChartView panel={panel} data={data} size={size} language={i18n.language}
                    names={{ other: t('charts.other'), empty: t('charts.empty'), value: t('charts.value') }}
-                   selected={selected} onPick={onPick} onExport={onExport} />
+                   selected={selected} showValues={showValues} onPick={onPick} onExport={onExport} />
       </Suspense>
       {data.others > 0 ? <p className="loads-muted report-chart-note">{t('charts.others', { count: data.others })}</p> : null}
       {data.truncated ? <p className="loads-muted report-chart-note">{t('charts.truncated')}</p> : null}
@@ -63,6 +85,7 @@ function ReportChartsPanels({ settings, loadData, fileBase }: Props) {
   const panels = settings.panels ?? []
   const [states, setStates] = useState<PanelState[]>([])
   const [filter, setFilter] = useState<ChartFilter | null>(null)
+  const [values, setValues] = useState<Record<string, boolean>>(readValues)
   const [savers, setSavers] = useState<{ save: ((name: string) => void) | null }[]>([])
   const seq = useRef<number[]>([0, 0])
   const linked = panels.length === 2 && Boolean(panels[1].link)
@@ -105,6 +128,19 @@ function ReportChartsPanels({ settings, loadData, fileBase }: Props) {
     void load(1, next)
   }
 
+  function toggleValues(key: string) {
+    setValues(current => {
+      const next = { ...current }
+      if (next[key]) {
+        delete next[key]
+      } else {
+        next[key] = true
+      }
+      writeValues(next)
+      return next
+    })
+  }
+
   function clearPick() {
     setFilter(null)
     void load(1, null)
@@ -135,6 +171,15 @@ function ReportChartsPanels({ settings, loadData, fileBase }: Props) {
               {i === 0 && linked ? <span className="loads-muted">{t('charts.clickHint')}</span> : null}
               {panel.type !== 'KPI'
                 ? (
+                    <button type="button" className={values[`${fileBase}_${i + 1}`] ? 'report-chart-toggle on' : 'report-chart-toggle'}
+                            aria-pressed={Boolean(values[`${fileBase}_${i + 1}`])} title={t('charts.valuesHint')}
+                            onClick={() => toggleValues(`${fileBase}_${i + 1}`)}>
+                      {t('charts.values')}
+                    </button>
+                  )
+                : null}
+              {panel.type !== 'KPI'
+                ? (
                     <button type="button" disabled={!savers[i]?.save}
                             onClick={() => savers[i]?.save?.(`${fileBase}_chart_${i + 1}.png`)}>
                       PNG
@@ -145,6 +190,7 @@ function ReportChartsPanels({ settings, loadData, fileBase }: Props) {
           </div>
           <ChartBody panel={panel} answer={states[i]?.answer ?? null} size="large"
                      selected={i === 0 ? filter : null}
+                     showValues={Boolean(values[`${fileBase}_${i + 1}`])}
                      onPick={i === 0 ? pick : undefined}
                      onExport={save => setSavers(current => {
                        const next = [...current]
