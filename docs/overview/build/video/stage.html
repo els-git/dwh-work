@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DWH promo stage</title>
+<!-- DWH promo v2, part 2: the advertising composition (1920x1080). Clips of part 1 play inside a floating window,
+     headlines and transitions are CSS animations; stage.cjs records this page. The timeline is TIMELINE below. -->
+<style>
+  :root { --bg1: #061523; --bg2: #0c2a44; --acc: #ff971c; --txt: #eaf2fa; --mut: #9fb6cc; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg1); color: var(--txt);
+               font-family: 'Inter Display', Inter, 'DejaVu Sans', sans-serif; }
+  #bg { position: absolute; inset: 0; background: radial-gradient(1200px 800px at 75% 35%, #134066 0%, transparent 60%),
+        radial-gradient(900px 700px at 10% 90%, #3a2108 0%, transparent 55%), linear-gradient(160deg, var(--bg2), var(--bg1) 60%); }
+  #grid { position: absolute; inset: -200px; opacity: .13; animation: drift 40s linear infinite;
+          background-image: linear-gradient(#5a87b0 1px, transparent 1px), linear-gradient(90deg, #5a87b0 1px, transparent 1px);
+          background-size: 80px 80px; transform: perspective(900px) rotateX(55deg) translateY(120px); transform-origin: 50% 100%; }
+  @keyframes drift { to { background-position: 0 800px, 0 800px; } }
+  .glow { position: absolute; width: 520px; height: 520px; border-radius: 50%; filter: blur(110px); opacity: .35; }
+  #g1 { background: #ff971c; left: -120px; top: 640px; animation: float 9s ease-in-out infinite alternate; }
+  #g2 { background: #2f7fd0; right: -80px; top: -120px; animation: float 11s ease-in-out infinite alternate-reverse; }
+  @keyframes float { to { transform: translate(140px, -80px) scale(1.2); } }
+
+  .scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .scene.on { opacity: 1; }
+  .scene.enter { animation: sceneIn .7s cubic-bezier(.2,.8,.2,1) both; }
+  .scene.leave { animation: sceneOut .55s cubic-bezier(.6,0,.8,.4) both; }
+  @keyframes sceneIn { from { opacity: 0; transform: translateX(160px) scale(1.04); filter: blur(14px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes sceneOut { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translateX(-220px) scale(.96); filter: blur(16px); } }
+
+  /* orange sweep between scenes */
+  #sweep { position: absolute; top: -10%; height: 120%; width: 46%; left: -60%; z-index: 50; transform: skewX(-14deg);
+           background: linear-gradient(90deg, transparent, var(--acc) 30%, #ffb25a 50%, var(--acc) 70%, transparent); opacity: .92; }
+  #sweep.go { animation: sweep .75s cubic-bezier(.7,0,.3,1) both; }
+  @keyframes sweep { from { left: -60%; } to { left: 120%; } }
+
+  /* headline block */
+  .head { position: absolute; left: 80px; top: 290px; width: 580px; }
+  .kicker { font-size: 24px; letter-spacing: .32em; color: var(--acc); font-weight: 600; text-transform: uppercase; margin-bottom: 26px; }
+  .h1 { font-size: 70px; line-height: 1.04; font-weight: 800; letter-spacing: -.01em; }
+  .h1 .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 6px; }
+  .h1 .w > span { display: inline-block; transform: translateY(110%); }
+  .on .h1 .w > span { animation: up .7s cubic-bezier(.2,.9,.2,1) forwards; }
+  .h1 em { font-style: normal; color: var(--acc); }
+  @keyframes up { to { transform: none; } }
+  .bar { height: 6px; width: 0; background: var(--acc); border-radius: 3px; margin: 34px 0 30px; }
+  .on .bar { animation: bar .8s .5s cubic-bezier(.2,.9,.2,1) forwards; }
+  @keyframes bar { to { width: 140px; } }
+  .sub { font-size: 29px; line-height: 1.35; color: var(--mut); opacity: 0; transform: translateY(20px); }
+  .on .sub { animation: fade .7s .7s ease forwards; }
+  @keyframes fade { to { opacity: 1; transform: none; } }
+
+  /* floating window with the clip */
+  .win { position: absolute; left: 690px; top: 140px; width: 1180px; height: 700px; border-radius: 18px; overflow: hidden;
+         background: #0b2135; box-shadow: 0 50px 120px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08);
+         transform: perspective(1800px) rotateY(-14deg) rotateX(4deg) translateX(240px); opacity: 0; }
+  .on .win { animation: winIn 1.1s .15s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes winIn { to { transform: perspective(1800px) rotateY(-5deg) rotateX(1.5deg); opacity: 1; } }
+  .win .chrome { height: 36px; background: #10293f; display: flex; align-items: center; gap: 9px; padding-left: 16px; }
+  .win .chrome i { width: 12px; height: 12px; border-radius: 50%; background: #3b5670; }
+  .win .chrome i:first-child { background: var(--acc); }
+  .win .cam { position: absolute; left: 0; top: 36px; width: 1180px; height: 664px; transform-origin: 50% 50%;
+              transition: transform 1.3s cubic-bezier(.45,0,.2,1); }
+  .win video, .win img.shot { width: 1180px; height: 664px; object-fit: cover; object-position: top left; display: block; }
+  .win img.shot { animation: ken 7s ease-out forwards; transform-origin: 30% 20%; }
+  @keyframes ken { from { transform: scale(1.0); } to { transform: scale(1.12); } }
+
+  /* intro words */
+  #intro .word { position: absolute; font-size: 54px; font-weight: 700; color: #8fb0cf; opacity: 0; }
+  #intro.on .word { animation: wordFly 2.6s cubic-bezier(.3,.1,.2,1) forwards; }
+  @keyframes wordFly { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: 1; transform: none; }
+                       70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
+  #intro .q { position: absolute; width: 100%; top: 400px; text-align: center; font-size: 92px; font-weight: 800; opacity: 0; }
+  #intro.on .q { animation: qIn 1.4s 2.2s cubic-bezier(.2,.9,.2,1) forwards; }
+  @keyframes qIn { from { opacity: 0; transform: scale(1.3); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
+  #intro .q em { font-style: normal; color: var(--acc); }
+
+  /* badges (security) */
+  .badges { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
+  .badge { font-size: 26px; padding: 18px 22px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,151,28,.45);
+           opacity: 0; transform: translateY(24px); }
+  .on .badge { animation: fade .5s ease forwards; }
+  .badge b { color: var(--acc); margin-right: 10px; }
+
+  /* outro */
+  #outro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; }
+  #outro img { width: 190px; height: 190px; opacity: 0; transform: scale(.4) rotate(-20deg); }
+  #outro.on img { animation: logo 1s cubic-bezier(.2,1.4,.3,1) forwards; }
+  @keyframes logo { to { opacity: 1; transform: none; } }
+  #outro .name { font-size: 120px; font-weight: 900; letter-spacing: .04em; opacity: 0; }
+  #outro.on .name { animation: fade .8s .4s ease forwards; }
+  #outro .tag { font-size: 40px; color: var(--mut); opacity: 0; }
+  #outro.on .tag { animation: fade .8s .8s ease forwards; }
+  #outro .cta { margin-top: 18px; font-size: 32px; font-weight: 700; color: #111; background: var(--acc); padding: 18px 44px; border-radius: 40px; opacity: 0; }
+  #outro.on .cta { animation: fade .6s 1.4s ease forwards, pulse 1.6s 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 18px rgba(255,151,28,.0), 0 0 40px rgba(255,151,28,.6); } }
+  #outro .brand { font-size: 24px; letter-spacing: .4em; color: var(--acc); opacity: 0; }
+  #outro.on .brand { animation: fade .8s 1.1s ease forwards; }
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="grid"></div><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
+<div id="sweep"></div>
+
+<div class="scene" id="intro">
+  <div class="word" style="left:220px;top:180px;--dx:740px;--dy:300px">PostgreSQL</div>
+  <div class="word" style="left:1340px;top:210px;--dx:-420px;--dy:280px">REST API</div>
+  <div class="word" style="left:300px;top:760px;--dx:620px;--dy:-260px">JSON</div>
+  <div class="word" style="left:1450px;top:740px;--dx:-520px;--dy:-240px">XML</div>
+  <div class="word" style="left:820px;top:130px;--dx:60px;--dy:360px">Excel</div>
+  <div class="word" style="left:860px;top:860px;--dx:40px;--dy:-380px">CRM</div>
+  <div class="q">Все данные — <em>в одном месте</em></div>
+</div>
+
+<div class="scene" id="s-sources">
+  <div class="head"><div class="kicker">Источники</div>
+    <div class="h1" data-words="Подключение за&nbsp;<em>минуты</em>"></div><div class="bar"></div>
+    <div class="sub">PostgreSQL, REST API, файлы JSON и XML — только чтение, пароли под шифрованием</div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><img class="shot" src="img/13_integrations.jpg"></div></div>
+</div>
+
+<div class="scene" id="s-loads">
+  <div class="head"><div class="kicker">Загрузки</div>
+    <div class="h1" data-words="Один клик&nbsp;— <em>данные&nbsp;в&nbsp;работе</em>"></div><div class="bar"></div>
+    <div class="sub">Или по расписанию. Статусы, строки и ошибки — в реальном времени</div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/loads.webm"></video></div></div>
+</div>
+
+<div class="scene" id="s-sql">
+  <div class="head"><div class="kicker">Витрины данных</div>
+    <div class="h1" data-words="Витрина из&nbsp;SQL&nbsp;— <em>за&nbsp;минуту</em>"></div><div class="bar"></div>
+    <div class="sub">Подсказки таблиц, проверка на лету, публикация без участия DBA</div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/sql.webm"></video></div></div>
+</div>
+
+<div class="scene" id="s-charts">
+  <div class="head"><div class="kicker">Отчётность</div>
+    <div class="h1" data-words="Витрины и&nbsp;графики&nbsp;— <em>быстро и&nbsp;удобно</em>"></div><div class="bar"></div>
+    <div class="sub">График настраивается за секунды, связанные панели, выгрузка в Excel и PDF</div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/charts.webm"></video></div></div>
+</div>
+
+<div class="scene" id="s-ai">
+  <div class="head"><div class="kicker">ИИ-помощник</div>
+    <div class="h1" data-words="Спросите&nbsp;— <em>получите&nbsp;отчёт</em>"></div><div class="bar"></div>
+    <div class="sub">Модель работает на вашем сервере. Данные не покидают сеть, права пользователя соблюдаются</div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/ai.webm"></video></div></div>
+</div>
+
+<div class="scene" id="s-sec">
+  <div class="head" style="top:250px"><div class="kicker">Безопасность</div>
+    <div class="h1" data-words="Защищено <em>по&nbsp;умолчанию</em>"></div><div class="bar"></div>
+    <div class="badges">
+      <div class="badge" style="animation-delay:.9s"><b>●</b>Роли и права</div>
+      <div class="badge" style="animation-delay:1.1s"><b>●</b>Вход через домен</div>
+      <div class="badge" style="animation-delay:1.3s"><b>●</b>Журнал аудита</div>
+      <div class="badge" style="animation-delay:1.5s"><b>●</b>Шифрование паролей</div>
+    </div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><img class="shot" src="img/16_audit.jpg"></div></div>
+</div>
+
+<div class="scene" id="outro">
+  <img src="img/logo.svg" alt="">
+  <div class="name">DWH</div>
+  <div class="tag">Ваши данные — под вашим контролем</div>
+  <div class="brand">ASGAR SYSTEMS</div>
+  <div class="cta">Запросите демонстрацию</div>
+</div>
+
+<script>
+// Headline words: each word slides up in turn.
+document.querySelectorAll('.h1[data-words]').forEach(h => {
+  const tmp = document.createElement('div'); tmp.innerHTML = h.dataset.words;
+  let html = '', i = 0;
+  const walk = (node, em) => node.childNodes.forEach(n => {
+    if (n.nodeType === 3) n.textContent.split(/ +/).filter(Boolean).forEach(w => {
+      const inner = em ? `<em>${w}</em>` : w;
+      html += `<span class="w"><span style="animation-delay:${0.12 + 0.09 * i++}s">${inner}</span></span> `;
+    });
+    else walk(n, em || n.tagName === 'EM');
+  });
+  walk(tmp, false); h.innerHTML = html;
+});
+
+// clip: [file start second, playback rate]; cam: [second in scene, scale, x%, y%] camera moves inside the window.
+const TIMELINE = [
+  { id: 'intro',     at: 0.0,  dur: 4.6 },
+  { id: 's-sources', at: 4.6,  dur: 5.0 },
+  { id: 's-loads',   at: 9.6,  dur: 6.8, clip: ['loads', 1.0], cam: [[3.6, 1.55, 80, 30], [5.8, 1.0, 50, 50]] },
+  { id: 's-sql',     at: 16.4, dur: 7.4, clip: ['sql', 1.45], cam: [[0.6, 1.35, 45, 40], [4.6, 1.0, 50, 50]] },
+  { id: 's-charts',  at: 23.8, dur: 11.4, clip: ['charts', 1.85], cam: [[8.6, 1.45, 45, 55], [10.6, 1.0, 50, 50]] },
+  { id: 's-ai',      at: 35.2, dur: 7.4, clip: ['ai', 1.35], cam: [[4.4, 1.5, 88, 45]] },
+  { id: 's-sec',     at: 42.6, dur: 5.4 },
+  { id: 'outro',     at: 48.0, dur: 5.0 },
+];
+window.STAGE = { TIMELINE, started: null, done: false };
+window.startStage = (clips) => {
+  const t0 = performance.now(); window.STAGE.started = Date.now();
+  const at = (sec, fn) => setTimeout(fn, Math.max(0, t0 + sec * 1000 - performance.now()));
+  TIMELINE.forEach((s, i) => {
+    const el = document.getElementById(s.id);
+    const video = el.querySelector('video'); const cam = el.querySelector('.cam');
+    if (video && s.clip) { video.currentTime = clips[s.clip[0]].start; video.playbackRate = s.clip[1]; }
+    at(s.at, () => {
+      el.classList.add('on', 'enter');
+      if (video) { video.playbackRate = s.clip[1]; video.play(); }
+    });
+    (s.cam || []).forEach(([sec, scale, x, y]) => at(s.at + sec, () => {
+      cam.style.transformOrigin = `${x}% ${y}%`; cam.style.transform = `scale(${scale})`;
+    }));
+    if (i + 1 < TIMELINE.length) {
+      at(s.at + s.dur - 0.45, () => { const sw = document.getElementById('sweep'); sw.classList.remove('go'); void sw.offsetWidth; sw.classList.add('go'); });
+      at(s.at + s.dur - 0.25, () => { el.classList.remove('enter'); el.classList.add('leave'); });
+      at(s.at + s.dur + 0.4, () => { el.classList.remove('on', 'leave'); if (video) video.pause(); });
+    }
+  });
+  const last = TIMELINE[TIMELINE.length - 1];
+  at(last.at + last.dur, () => { window.STAGE.done = true; });
+};
+</script>
+</body>
+</html>
