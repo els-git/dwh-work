@@ -1,17 +1,21 @@
-// I27: the chart panels of an opened saved report (one under another or side by side). The second panel may be
-// linked to a click on the first one. Data comes from the server for every panel; answers of an older click are
-// dropped (sequence per panel).
+// I27/I28: the chart panels of an opened saved report or mart (one under another or side by side). The second panel
+// may be linked to a click on the first one. Data comes from the server for every panel (loadData); answers of an
+// older click are dropped (sequence per panel).
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getChartData, type ChartAnswer, type ChartFilter, type ChartPanel, type ChartSettings } from './aiApi'
+import type { ChartAnswer, ChartFilter, ChartLayout, ChartPanel } from './aiApi'
 import { categoryLabel, valueLabel } from './chartFormat'
 import './ReportCharts.css'
 
 const ChartView = lazy(() => import('./ChartView'))
 
 interface Props {
-  settings: ChartSettings
+  settings: { layout: ChartLayout | null, panels: ChartPanel[] | null }
+  // Data of panel 1 or 2 (with the clicked point of panel 1 for a linked panel 2); a stable function.
+  loadData: (panelNo: number, filter: ChartFilter | null) => Promise<ChartAnswer>
+  // Start of the PNG file name: <fileBase>_chart_<n>.png (ASCII).
+  fileBase: string
 }
 
 interface PanelState {
@@ -54,7 +58,7 @@ export function ChartBody({ panel, answer, size, selected, onPick, onExport }: {
   )
 }
 
-function ReportChartsPanels({ settings }: Props) {
+function ReportChartsPanels({ settings, loadData, fileBase }: Props) {
   const { t, i18n } = useTranslation()
   const panels = settings.panels ?? []
   const [states, setStates] = useState<PanelState[]>([])
@@ -72,7 +76,7 @@ function ReportChartsPanels({ settings }: Props) {
     })
     put({ answer: null, error: null })
     try {
-      const answer = await getChartData(settings.report_id, index + 1, flt)
+      const answer = await loadData(index + 1, flt)
       if (my === seq.current[index]) {
         put({ answer, error: null })
       }
@@ -82,7 +86,7 @@ function ReportChartsPanels({ settings }: Props) {
         put({ answer: { status: 'ERROR', message }, error: message })
       }
     }
-  }, [settings.report_id])
+  }, [loadData])
 
   useEffect(() => {
     // Panels are (re)loaded after they are shown; state updates happen after the awaits.
@@ -132,7 +136,7 @@ function ReportChartsPanels({ settings }: Props) {
               {panel.type !== 'KPI'
                 ? (
                     <button type="button" disabled={!savers[i]?.save}
-                            onClick={() => savers[i]?.save?.(`dwh_saved_report_${settings.report_id}_chart_${i + 1}.png`)}>
+                            onClick={() => savers[i]?.save?.(`${fileBase}_chart_${i + 1}.png`)}>
                       PNG
                     </button>
                   )

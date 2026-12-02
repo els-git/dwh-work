@@ -1,12 +1,11 @@
-// I27: settings of the charts of a saved report (layout and one or two panels) with a preview of every panel.
-// The fields are the columns of the report result (from the server); the preview is computed by the server from
-// all rows of the report. Answers of an older version of a panel are dropped (sequence per panel).
+// I27/I28: settings of the charts of a saved report or a mart (layout and one or two panels) with a preview of every
+// panel. The fields are the columns of the report result or of the mart (from the server); the preview is computed by
+// the server from all rows. Answers of an older version of a panel are dropped (sequence per panel).
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  deleteReportCharts, getChartFields, getReportCharts, previewChart, saveReportCharts,
-  type ChartAgg, type ChartAnswer, type ChartDateStep, type ChartField, type ChartLayout, type ChartPanel, type ChartType,
+import type {
+  ChartAgg, ChartAnswer, ChartDateStep, ChartField, ChartLayout, ChartPanel, ChartType,
 } from './aiApi'
 import { normalizePanel, SERIES_TYPES, STACK_TYPES } from './chartFormat'
 import { confirmAction } from './confirmAction'
@@ -17,9 +16,18 @@ const TYPES: ChartType[] = ['BAR', 'HBAR', 'LINE', 'AREA', 'PIE', 'DONUT', 'KPI'
 const AGGS: ChartAgg[] = ['SUM', 'COUNT', 'AVG', 'MIN', 'MAX']
 const STEPS: ChartDateStep[] = ['DAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR']
 
+// Where the settings live: a saved report (I27) or a mart (I28).
+export interface ChartEditApi {
+  getSettings: () => Promise<{ layout: ChartLayout | null, panels: ChartPanel[] | null }>
+  getFields: () => Promise<ChartAnswer>
+  preview: (panel: ChartPanel) => Promise<ChartAnswer>
+  save: (layout: ChartLayout, panels: ChartPanel[]) => Promise<unknown>
+  remove: () => Promise<unknown>
+}
+
 interface Props {
-  reportId: number
-  reportTitle: string
+  api: ChartEditApi
+  title: string
   onClose: () => void
   onSaved: () => void
 }
@@ -121,7 +129,7 @@ function PanelForm({ index, panel, fields, firstType, onChange }: {
   )
 }
 
-function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
+function ReportChartDialog({ api, title: reportTitle, onClose, onSaved }: Props) {
   const { t } = useTranslation()
   const [fields, setFields] = useState<ChartField[] | null>(null)
   const [layout, setLayout] = useState<ChartLayout>('STACK')
@@ -134,7 +142,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
 
   useEffect(() => {
     let alive = true
-    Promise.all([getReportCharts(reportId), getChartFields(reportId)])
+    Promise.all([api.getSettings(), api.getFields()])
       .then(([settings, answer]) => {
         if (!alive) {
           return
@@ -162,7 +170,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
     return () => {
       alive = false
     }
-  }, [reportId, t])
+  }, [api, t])
 
   // Preview of every panel, 600 ms after the last change.
   const panelKey = JSON.stringify(panels)
@@ -175,7 +183,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
       list.forEach((panel, i) => {
         const my = ++seq.current[i]
         setPreviews(current => current.map((p, j) => (j === i ? null : p)))
-        previewChart(reportId, { ...panel, link: undefined })
+        api.preview({ ...panel, link: undefined })
           .then(answer => {
             if (my === seq.current[i]) {
               setPreviews(current => current.map((p, j) => (j === i ? answer : p)))
@@ -190,7 +198,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
       })
     }, 600)
     return () => window.clearTimeout(timer)
-  }, [panelKey, fields, reportId])
+  }, [panelKey, fields, api])
 
   function change(index: number, panel: ChartPanel) {
     setPanels(current => {
@@ -209,7 +217,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
     setBusy(true)
     setError(null)
     try {
-      await saveReportCharts(reportId, layout, panels)
+      await api.save(layout, panels)
       onSaved()
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : String(exc))
@@ -226,7 +234,7 @@ function ReportChartDialog({ reportId, reportTitle, onClose, onSaved }: Props) {
     setBusy(true)
     setError(null)
     try {
-      await deleteReportCharts(reportId)
+      await api.remove()
       onSaved()
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : String(exc))

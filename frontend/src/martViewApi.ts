@@ -1,6 +1,8 @@
 // I22: viewing DM marts in "Reporting" (/api/reports/marts). The server decides which marts the role may open,
 // builds the queries itself and logs every opening and export; the client sends only filters, sort and format.
 
+import type { ChartAnswer, ChartFilter, ChartLayout, ChartPanel } from './aiApi'
+
 export type MartCell = string | number | boolean | null
 export type MartColumnKind = 'number' | 'date' | 'boolean' | 'text'
 export type MartFilterOp = 'eq' | 'contains' | 'gte' | 'lte' | 'empty' | 'not_empty'
@@ -112,6 +114,32 @@ export const openMartView = (objectId: number, filters: MartFilter[], sort: Mart
 
 export const getMartPage = (viewId: number, page: number) =>
   call<MartPage>(`${BASE}/views/${viewId}/page`, { page })
+
+
+// I28: charts of a mart. Settings belong to the mart (read by everyone who sees it, changed by an administrator);
+// panels are computed inside an opened view, with its filters.
+export interface MartChartSettings {
+  mart_id: number
+  layout: ChartLayout | null
+  panels: ChartPanel[] | null
+  can_edit: boolean
+  updated_at: string | null
+}
+
+export const getMartCharts = (martId: number) => call<MartChartSettings>(`${BASE}/${martId}/charts`)
+
+export const saveMartCharts = (martId: number, layout: ChartLayout, panels: ChartPanel[]) =>
+  call<MartChartSettings>(`${BASE}/${martId}/charts`, { layout, panels })
+
+export const deleteMartCharts = (martId: number) => call<{ deleted: boolean }>(`${BASE}/${martId}/charts/delete`, {})
+
+export const getMartChartFields = (viewId: number) => call<ChartAnswer>(`${BASE}/views/${viewId}/chart-fields`)
+
+export const getMartChartData = (viewId: number, panelNo: number, filter: ChartFilter | null) =>
+  call<ChartAnswer>(`${BASE}/views/${viewId}/charts/${panelNo}/data`, filter ? { filter } : {})
+
+export const previewMartChart = (viewId: number, panel: ChartPanel) =>
+  call<ChartAnswer>(`${BASE}/views/${viewId}/chart-preview`, { panel })
 
 
 // Export: the server streams the file; it is saved under the name the server gives.

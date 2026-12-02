@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -14,6 +14,7 @@ import {
   type ReportFolder,
   type SavedReport,
 } from './aiApi'
+import { reportChartApi, reportChartLoader } from './chartApis'
 import { confirmAction } from './confirmAction'
 import { formatDateTime } from './dateTime'
 import { cellText, downloadReportCsv } from './reportCsv'
@@ -26,6 +27,14 @@ const ReportChartDialog = lazy(() => import('./ReportChartDialog'))
 // I17-09: "Reporting" -> "My and shared reports". Folders are personal or shared; a report is the saved
 // description and checked SQL of an assistant report and runs again with the rights of the viewer.
 const SHOWN_ROWS = 200
+
+
+// I27: the charts of an opened report (data computed with the rights of the viewer).
+function SavedReportCharts({ settings }: { settings: ChartSettings }) {
+  const id = settings.report_id
+  const loadData = useMemo(() => reportChartLoader(id), [id])
+  return <ReportChartsPanels settings={settings} loadData={loadData} fileBase={`dwh_saved_report_${id}`} />
+}
 
 
 function SavedReportsPanel() {
@@ -42,6 +51,8 @@ function SavedReportsPanel() {
   // I27: charts of the opened report and the report whose chart settings are being edited.
   const [charts, setCharts] = useState<ChartSettings | null>(null)
   const [chartReport, setChartReport] = useState<SavedReport | null>(null)
+  const chartReportId = chartReport?.report_id ?? null
+  const chartApi = useMemo(() => (chartReportId === null ? null : reportChartApi(chartReportId)), [chartReportId])
   const runSeq = useRef(0)
   const loadSeq = useRef(0)
 
@@ -264,7 +275,7 @@ function SavedReportsPanel() {
                       )
                     : null}
                   {answer?.status === 'OK' && charts?.panels?.length
-                    ? <ReportChartsPanels settings={charts} />
+                    ? <SavedReportCharts settings={charts} />
                     : null}
                   {answer?.status === 'OK' && columns.length > 0
                     ? (
@@ -298,7 +309,7 @@ function SavedReportsPanel() {
       {chartReport
         ? (
             <Suspense fallback={null}>
-              <ReportChartDialog reportId={chartReport.report_id} reportTitle={chartReport.title}
+              <ReportChartDialog api={chartApi ?? reportChartApi(chartReport.report_id)} title={chartReport.title}
                                  onClose={() => setChartReport(null)}
                                  onSaved={() => {
                                    const edited = chartReport

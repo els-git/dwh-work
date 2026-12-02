@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { martChartApi, martChartLoader } from './chartApis'
 import { formatDateTime } from './dateTime'
 import {
   exportMart,
+  getMartCharts,
   getMartPage,
   getMarts,
   MartViewHttpError,
   openMartView,
   type MartCell,
+  type MartChartSettings,
   type MartColumn,
   type MartColumnKind,
   type MartExportFormat,
@@ -19,7 +22,10 @@ import {
   type MartRefusal,
   type MartSort,
 } from './martViewApi'
+import ReportChartsPanels from './ReportChartsPanels'
 import './SavedReportsPanel.css'
+
+const ReportChartDialog = lazy(() => import('./ReportChartDialog'))
 
 
 // I22: "Reporting" -> "Marts". The marts the role may open; a page of 100 rows with filters and sort; export
@@ -44,6 +50,13 @@ function cellText(value: MartCell): string {
 }
 
 
+// I28: the charts of the opened mart, computed by the server inside the view (with its filters).
+function MartCharts({ settings, viewId, code }: { settings: MartChartSettings, viewId: number, code: string }) {
+  const loadData = useMemo(() => martChartLoader(viewId), [viewId])
+  return <ReportChartsPanels settings={settings} loadData={loadData} fileBase={`dwh_mart_${code}`} />
+}
+
+
 function MartViewPanel() {
   const { t, i18n } = useTranslation()
   const [marts, setMarts] = useState<MartItem[]>([])
@@ -55,6 +68,15 @@ function MartViewPanel() {
   const [error, setError] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<MartRefusal | null>(null)
   const seq = useRef(0)
+  // I28: chart settings of the selected mart; the dialog of an administrator edits them inside the opened view.
+  const [charts, setCharts] = useState<MartChartSettings | null>(null)
+  const [chartsOpen, setChartsOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const chartSeq = useRef(0)
+  const martId = selected?.object_id ?? null
+  const viewId = page?.view_id ?? null
+  const chartApi = useMemo(() => (martId === null || viewId === null ? null : martChartApi(martId, viewId)),
+                           [martId, viewId])
 
   const number = useCallback((value: number) => value.toLocaleString(i18n.language), [i18n.language])
 
@@ -107,10 +129,22 @@ function MartViewPanel() {
     }
   }
 
+  async function loadCharts(martId: number) {
+    const current = ++chartSeq.current
+    setCharts(null)
+    // Charts are optional: the mart stays open when they cannot be read.
+    const settings = await getMartCharts(martId).catch(() => null)
+    if (current === chartSeq.current) {
+      setCharts(settings)
+    }
+  }
+
   function choose(mart: MartItem) {
     setSelected(mart)
     setPage(null)
     setDraft([])
+    setNotice(null)
+    void loadCharts(mart.object_id)
     void load(() => openMartView(mart.object_id, [], null))
   }
 
@@ -201,6 +235,7 @@ function MartViewPanel() {
         <p className="loads-muted">{t('martView.hint')}</p>
         {error ? <div className="error"><span>{error}</span></div> : null}
         {refusal ? refusalBlock(refusal) : null}
+        {notice ? <div className="loads-notice">{notice}</div> : null}
       </div>
 
       <div className="saved-reports-grid">
@@ -281,6 +316,19 @@ function MartViewPanel() {
                     </button>
                   </div>
 
+                  {charts?.can_edit && page.total > 0
+                    ? (
+                        <div className="loads-actions">
+                          <button type="button" className="saved-chart-button" onClick={() => setChartsOpen(true)}>
+                            {charts.panels?.length ? t('charts.configure') : t('charts.button')}
+                          </button>
+                        </div>
+                      )
+                    : null}
+                  {charts?.panels?.length && page.total > 0
+                    ? <MartCharts settings={charts} viewId={page.view_id} code={selected.object_name} />
+                    : null}
+
                   <div className="data-table-wrapper saved-result-table">
                     <table className="data-table">
                       <thead>
@@ -310,6 +358,19 @@ function MartViewPanel() {
             : selected && busy ? <p className="loads-muted">{t('martView.loading')}</p> : null}
         </div>
       </div>
+      {chartsOpen && selected && chartApi
+        ? (
+            <Suspense fallback={null}>
+              <ReportChartDialog api={chartApi} title={selected.title}
+                                 onClose={() => setChartsOpen(false)}
+                                 onSaved={() => {
+                                   setChartsOpen(false)
+                                   setNotice(t('charts.saved'))
+                                   void loadCharts(selected.object_id)
+                                 }} />
+            </Suspense>
+          )
+        : null}
     </section>
   )
 }
