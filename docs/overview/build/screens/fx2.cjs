@@ -10,9 +10,9 @@ const rows = names.map((nm, i) => ({ client_id: 100231 + i * 17, full_name: nm, 
 const cols = [['client_id', 'bigint', 'number'], ['full_name', 'text', 'text'], ['segment', 'text', 'text'], ['branch', 'text', 'text'], ['applications', 'integer', 'number'],
   ['approved', 'integer', 'number'], ['requested_amount', 'numeric', 'number'], ['last_application', 'date', 'date']].map(([name, type, kind]) => ({ name, type, kind }));
 const martItems = [
-  { object_id: 11, title: 'Клиенты (единый профиль)', description: 'Профиль клиента из CRM и ProcessViewer: заявки, суммы, отделение', object_name: 'dm.cdp_clients', last_run_status: 'SUCCESS', last_built_at: T(36), published_at: T(5000) },
-  { object_id: 12, title: 'Розничные заявки', description: 'Заявки на кредиты со статусами и этапами', object_name: 'dm.retail_applications', last_run_status: 'SUCCESS', last_built_at: T(36), published_at: T(6000) },
-  { object_id: 13, title: 'Активность пользователей ProcessViewer', description: 'Действия пользователей по дням', object_name: 'dm.pv_user_activity', last_run_status: 'SUCCESS', last_built_at: T(300), published_at: T(7000) }];
+  { object_id: 11, title: 'Клиенты (единый профиль)', description: 'Профиль клиента из CRM и ProcessViewer: заявки, суммы, отделение', object_name: 'cdp_clients', last_run_status: 'SUCCESS', last_built_at: T(36), published_at: T(5000) },
+  { object_id: 12, title: 'Розничные заявки', description: 'Заявки на кредиты со статусами и этапами', object_name: 'retail_applications', last_run_status: 'SUCCESS', last_built_at: T(36), published_at: T(6000) },
+  { object_id: 13, title: 'Активность пользователей ProcessViewer', description: 'Действия пользователей по дням', object_name: 'pv_user_activity', last_run_status: 'SUCCESS', last_built_at: T(300), published_at: T(7000) }];
 const user = (id, u, dn, lvl, prov, roles, extra) => Object.assign({ user_id: id, username: u, display_name: dn, email: u + '@example.local', account_level: lvl, auth_provider: prov,
   external_subject: prov === 'LDAP' ? 'CN=' + dn : null, is_active: true, is_system: false, must_change_password: false, created_at: T(20000), updated_at: T(3000),
   business_role_count: roles, can_manage: lvl !== 'SUPERADMIN', can_reset_password: prov === 'LOCAL', can_change_auth_provider: true }, extra || {});
