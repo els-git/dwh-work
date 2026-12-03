@@ -1,6 +1,6 @@
 // DWH promo v2, part 1: short clips of the release interface on demo data (one file per scene, visible cursor and
 // click marks). Part 2 (stage.html) composes them into the advertising video.
-// Usage: node clips.cjs <out dir>   (needs frontend/dist)
+// Usage: [PROMO_LANG=ru|en|az] node clips.cjs <out dir>   (needs frontend/dist; PROMO_LANG — language of the interface)
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const SCR = path.resolve(__dirname, '../screens');
@@ -9,6 +9,8 @@ const root = path.resolve(__dirname, '../../../..');
 const dist = root + '/frontend/dist'; const OUT = path.resolve(process.argv[2] || __dirname + '/out'); fs.mkdirSync(OUT, { recursive: true });
 const LOGO = 'data:image/svg+xml;base64,' + fs.readFileSync(dist + '/asgar-systems-mark.svg').toString('base64');
 const W = 1280, H = 720;
+const LANG = process.env.PROMO_LANG || 'ru';
+const UI = require('./uitext.cjs')(LANG);
 const srv = http.createServer((req, res) => {
   let p = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
   if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
@@ -90,13 +92,15 @@ const OVERLAY = `(() => {
 })();`;
 
 
+const QUESTION = { ru: 'Сколько клиентов и сумма заявок по отделениям?', en: 'How many clients and what amount of applications by branch?',
+  az: 'Filiallar üzrə müştərilərin sayı və müraciətlərin məbləği nə qədərdir?' };
 const SPOT_OFF = 'document.getElementById("__spot") && document.getElementById("__spot").remove()';
 // Records one scene into its own file; `start` is the second where the action begins (page already drawn).
 async function scene(browser, name, fn) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } } });
   const t0 = Date.now();
   const page = await ctx.newPage();
-  await page.addInitScript(() => { try { localStorage.setItem('dwh.ui.language', 'ru'); } catch (e) {} });
+  await page.addInitScript(l => { try { localStorage.setItem('dwh.ui.language', l); } catch (e) {} }, LANG);
   await page.addInitScript(OVERLAY);
   await page.route('**/api/**', async r => {
     const u = new URL(r.request().url()); const key = r.request().method() + ' ' + u.pathname;
@@ -131,8 +135,8 @@ async function scene(browser, name, fn) {
     runState = { phase: 'IDLE' };
     await wait(300); mark('start');
     const row = page.locator('tr', { hasText: 'applicant' }).first();
-    await click(row.getByRole('button', { name: 'Запустить' })); await wait(250);
-    await click(page.getByRole('button', { name: 'Создать заявку' })); await wait(700); mark('queued');
+    await click(row.getByRole('button', { name: UI('Запустить'), exact: true })); await wait(250);
+    await click(page.getByRole('button', { name: UI('Создать заявку'), exact: true })); await wait(700); mark('queued');
     runState = { phase: 'RUNNING' };
     await click(page.locator('button.loads-refresh').first()); await wait(1100); mark('running');
     runState = { phase: 'DONE' };
@@ -140,10 +144,10 @@ async function scene(browser, name, fn) {
     await page.mouse.move(1000, 600, { steps: 10 }); await wait(1600);
   });
   meta.sql = await scene(browser, 'sql', async ({ page, wait, click, type, navTo, tab, mark }) => {
-    await navTo('Администрирование'); await tab('Витрины DM');
-    await page.getByRole('button', { name: 'Открыть' }).first().click(); await wait(700);
-    await page.getByText('Готовый SQL-запрос').first().click(); await wait(500);
-    const confirm = page.getByRole('button', { name: 'Готовый SQL-запрос' }).last();
+    await navTo(UI('Администрирование')); await tab(UI('Витрины DM'));
+    await page.getByRole('button', { name: UI('Открыть'), exact: true }).first().click(); await wait(700);
+    await page.getByText(UI('Готовый SQL-запрос')).first().click(); await wait(500);
+    const confirm = page.getByRole('button', { name: UI('Готовый SQL-запрос') }).last();
     if (await confirm.count()) { await confirm.click(); await wait(500); }
     const editor = page.locator('.dm-sql-editor .cm-content');
     await editor.evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(300);
@@ -151,38 +155,50 @@ async function scene(browser, name, fn) {
     await click(editor);
     await type('SELECT a.client_id, a.full_name,\n  count(p.id) AS applications\nFROM ods.app_retail_applicant a\nLEFT JOIN ods.app_retail_application p\n  ON p.client_id = a.client_id\nGROUP BY 1, 2', 18);
     await page.keyboard.press('Escape'); await wait(300); mark('typed');
-    await click(page.getByRole('button', { name: 'Проверить запрос' })); await wait(700); mark('checked');
-    const cols = page.getByText('Колонки витрины').first();
+    await click(page.getByRole('button', { name: UI('dm.version.sql.check') })); await wait(700); mark('checked');
+    const cols = page.getByText(UI('Колонки витрины')).first();
     if (await cols.count()) await cols.evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     await wait(2400);
   });
   meta.charts = await scene(browser, 'charts', async ({ page, wait, click, navTo, tab, mark }) => {
-    await navTo('Отч'); await tab('Витрины');
+    await navTo(UI('Отчёты')); await tab(UI('Витрины'));
     await page.locator('.saved-folder').first().click(); await wait(1200);
     mark('start');
-    await click(page.getByRole('button', { name: 'График', exact: true })); await wait(1400); mark('dialog');
+    await click(page.getByRole('button', { name: UI('График'), exact: true })); await wait(1400); mark('dialog');
     const dlg = page.locator('.report-chart-dialog');
     const card1 = dlg.locator('.report-chart-card').nth(0);
-    const x = card1.locator('label', { hasText: 'По оси' }).locator('select').first();
+    const x = card1.locator('label', { hasText: UI('По оси') }).locator('select').first();
     await click(x); await x.selectOption('last_application'); await wait(400);
-    const step = card1.locator('label', { hasText: 'По оси' }).locator('select').nth(1);
+    const step = card1.locator('label', { hasText: UI('По оси') }).locator('select').nth(1);
     if (await step.count()) await step.selectOption('MONTH').catch(() => {});
-    const ser = card1.locator('label', { hasText: 'Разбивка' }).locator('select');
+    const ser = card1.locator('label', { hasText: UI('Разбивка') }).locator('select');
     await click(ser); await ser.selectOption('segment'); await wait(1300); mark('panel1');
-    await click(dlg.getByRole('button', { name: '+ Вторая панель' })); await wait(300);
+    await click(dlg.getByRole('button', { name: '+ ' + UI('charts.addPanel') })); await wait(300);
     const card2 = dlg.locator('.report-chart-card').nth(1);
-    const x2 = card2.locator('label', { hasText: 'По оси' }).locator('select').first();
+    const x2 = card2.locator('label', { hasText: UI('По оси') }).locator('select').first();
     await x2.selectOption('branch').catch(() => {});
-    await click(card2.getByText('Связать с кликом по панели 1'));
-    await click(dlg.getByRole('button', { name: 'Рядом' })); await wait(1300); mark('panel2');
-    await click(dlg.getByRole('button', { name: 'Сохранить', exact: true })); await wait(1800); mark('saved');
+    await click(card2.getByText(UI('Связать с кликом по панели 1')));
+    await click(dlg.getByRole('button', { name: UI('Рядом'), exact: true })); await wait(1300); mark('panel2');
+    await click(dlg.getByRole('button', { name: UI('charts.save'), exact: true })); await wait(1800); mark('saved');
     const panels = page.locator('.report-chart-panel');
     await panels.first().evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(700);
-    await click(panels.first().getByRole('button', { name: 'Значения' })); await wait(1200); mark('values');
+    await click(panels.first().getByRole('button', { name: UI('Значения'), exact: true })); await wait(1200); mark('values');
     const b = await panels.first().locator('canvas').boundingBox();
     await page.mouse.move(b.x + b.width * 0.7, b.y + b.height * 0.75, { steps: 16 }); await wait(300);
     await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(300); mark('linked');
     await wait(2200);
+  });
+  meta.sources = await scene(browser, 'sources', async ({ page, wait, navTo, tab, mark }) => {
+    await navTo(UI('Администрирование')); await tab(UI('Интеграции')); await wait(500);
+    mark('start');
+    await page.mouse.move(300, 330, { steps: 20 }); await wait(900);
+    await page.mouse.move(900, 380, { steps: 60 }); await wait(4200);
+  });
+  meta.audit = await scene(browser, 'audit', async ({ page, wait, navTo, tab, mark }) => {
+    await navTo(UI('Администрирование')); await tab(UI('Журналы')); await wait(800);
+    mark('start');
+    await page.mouse.move(500, 420, { steps: 20 }); await wait(900);
+    await page.mouse.move(900, 520, { steps: 60 }); await wait(4200);
   });
   meta.ai = await scene(browser, 'ai', async ({ page, wait, click, type, mark }) => {
     await wait(200); mark('start');
@@ -190,7 +206,7 @@ async function scene(browser, name, fn) {
     const modeReport = page.locator('.ai-modes button').nth(1);
     if (await modeReport.count()) { await click(modeReport); await wait(300); }
     await click(page.locator('.ai-panel textarea').first());
-    await type('Сколько клиентов и сумма заявок по отделениям?', 30); mark('typed');
+    await type(QUESTION[LANG], 30); mark('typed');
     await page.keyboard.press('Enter'); await wait(1200); mark('answer');
     await wait(3000);
   });
