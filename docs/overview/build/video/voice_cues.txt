@@ -1,0 +1,10 @@
+# Narration take of 03.12.2026: ElevenLabs, voice VASKO (Deep, Warm and Pleasant), stability 50, similarity 75,
+# all 8 phrases in one file of 42.3 s. Phrase number, start and end in that file, seconds (cut at the pauses).
+1 0.30 4.40
+2 4.72 9.68
+3 9.99 14.78
+4 15.03 19.78
+5 19.88 25.50
+6 25.75 31.90
+7 32.13 36.87
+8 37.07 42.10
