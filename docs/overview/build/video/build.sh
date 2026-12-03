@@ -17,7 +17,9 @@ VOICE=$3
 START=${MUSIC_START:-14.26}
 LEN=56
 OFF=$(cat "$D/offset.txt")
-RAW="$D/stage_raw.mp4"; [ -f "$RAW" ] || RAW="$D/stage_raw.webm"
+# only the frame-by-frame render of stage.cjs: an old screen recording (stage_raw.webm) is not taken by mistake
+RAW="$D/stage_raw.mp4"
+if [ ! -f "$RAW" ] || [ "$OFF" != "0" ]; then echo "STOP: $RAW is missing or old — run stage.cjs first" >&2; exit 1; fi
 STYLE="FontName=Inter,FontSize=13,PrimaryColour=&H00FFFFFF,BackColour=&H90000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=28,Alignment=2"
 video() {  # $1 subtitles, $2 output
   ffmpeg -y -loglevel error -ss "$OFF" -i "$RAW" -t $LEN -vf "fps=30,subtitles=$1:force_style='$STYLE'" \
