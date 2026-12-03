@@ -1,13 +1,12 @@
 // DWH promo v2, part 2: records stage.html (1920x1080) with the clips of part 1 and writes the narration subtitles.
-// Usage: node stage.cjs <clips dir> <out dir>   then ./build.sh <out dir>
+// Usage: [PROMO_LANG=ru|en|az] node stage.cjs <clips dir> <out dir>   then ./build.sh <out dir>
+// The clips must be recorded in the same language (PROMO_LANG=… node clips.cjs).
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '../../../..');
 const CLIPS = path.resolve(process.argv[2]); const OUT = path.resolve(process.argv[3]); fs.mkdirSync(OUT, { recursive: true });
 const files = {
   '/stage.html': path.join(__dirname, 'stage.html'),
-  '/img/13_integrations.jpg': path.join(root, 'docs/overview/img/13_integrations.jpg'),
-  '/img/16_audit.jpg': path.join(root, 'docs/overview/img/16_audit.jpg'),
   '/img/logo.svg': path.join(root, 'frontend/dist/asgar-systems-mark.svg'),
 };
 for (const f of fs.readdirSync(CLIPS)) if (f.endsWith('.webm')) files['/clips/' + f] = path.join(CLIPS, f);
@@ -41,7 +40,7 @@ const NARRATION = [
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } } });
   const c0 = Date.now();
   const page = await ctx.newPage();
-  await page.goto('http://127.0.0.1:4312/stage.html');
+  await page.goto('http://127.0.0.1:4312/stage.html?lang=' + (process.env.PROMO_LANG || 'ru'));
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(async () => Promise.all([...document.querySelectorAll('video')].map(v => v.readyState >= 3 ? 0
     : new Promise(r => { v.addEventListener('canplaythrough', r, { once: true }); v.load(); }))));

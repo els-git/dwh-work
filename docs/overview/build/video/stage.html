@@ -64,7 +64,6 @@
   .win .cam { position: absolute; left: 0; top: 36px; width: 1180px; height: 664px; transform-origin: 50% 50%;
               transition: transform 1.3s cubic-bezier(.45,0,.2,1); }
   .win video, .win img.shot { width: 1180px; height: 664px; object-fit: cover; object-position: top left; display: block; }
-  .win img.shot { animation: ken 7s ease-out forwards; transform-origin: 30% 20%; }
   @keyframes ken { from { transform: scale(1.0); } to { transform: scale(1.12); } }
 
   /* intro words */
@@ -111,65 +110,100 @@
   <div class="word" style="left:1450px;top:740px;--dx:-520px;--dy:-240px">XML</div>
   <div class="word" style="left:820px;top:130px;--dx:60px;--dy:360px">Excel</div>
   <div class="word" style="left:860px;top:860px;--dx:40px;--dy:-380px">CRM</div>
-  <div class="q">Все данные — <em>в одном месте</em></div>
+  <div class="q" data-t="intro.q"></div>
 </div>
 
 <div class="scene" id="s-sources">
-  <div class="head"><div class="kicker">Источники</div>
-    <div class="h1" data-words="Подключение за&nbsp;<em>минуты</em>"></div><div class="bar"></div>
-    <div class="sub">PostgreSQL, REST API, файлы JSON и XML — только чтение, пароли под шифрованием</div></div>
-  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><img class="shot" src="img/13_integrations.jpg"></div></div>
+  <div class="head"><div class="kicker" data-t="sources.kicker"></div>
+    <div class="h1" data-t="sources.h1"></div><div class="bar"></div>
+    <div class="sub" data-t="sources.sub"></div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" data-clip="sources"></video></div></div>
 </div>
 
 <div class="scene" id="s-loads">
-  <div class="head"><div class="kicker">Загрузки</div>
-    <div class="h1" data-words="Один клик&nbsp;— <em>данные&nbsp;в&nbsp;работе</em>"></div><div class="bar"></div>
-    <div class="sub">Или по расписанию. Статусы, строки и ошибки — в реальном времени</div></div>
-  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/loads.webm"></video></div></div>
+  <div class="head"><div class="kicker" data-t="loads.kicker"></div>
+    <div class="h1" data-t="loads.h1"></div><div class="bar"></div>
+    <div class="sub" data-t="loads.sub"></div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" data-clip="loads"></video></div></div>
 </div>
 
 <div class="scene" id="s-sql">
-  <div class="head"><div class="kicker">Витрины данных</div>
-    <div class="h1" data-words="Витрина из&nbsp;SQL&nbsp;— <em>за&nbsp;минуту</em>"></div><div class="bar"></div>
-    <div class="sub">Подсказки таблиц, проверка на лету, публикация без участия DBA</div></div>
-  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/sql.webm"></video></div></div>
+  <div class="head"><div class="kicker" data-t="sql.kicker"></div>
+    <div class="h1" data-t="sql.h1"></div><div class="bar"></div>
+    <div class="sub" data-t="sql.sub"></div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" data-clip="sql"></video></div></div>
 </div>
 
 <div class="scene" id="s-charts">
-  <div class="head"><div class="kicker">Отчётность</div>
-    <div class="h1" data-words="Витрины и&nbsp;графики&nbsp;— <em>быстро и&nbsp;удобно</em>"></div><div class="bar"></div>
-    <div class="sub">График настраивается за секунды, связанные панели, выгрузка в Excel и PDF</div></div>
-  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/charts.webm"></video></div></div>
+  <div class="head"><div class="kicker" data-t="charts.kicker"></div>
+    <div class="h1" data-t="charts.h1"></div><div class="bar"></div>
+    <div class="sub" data-t="charts.sub"></div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" data-clip="charts"></video></div></div>
 </div>
 
 <div class="scene" id="s-ai">
-  <div class="head"><div class="kicker">ИИ-помощник</div>
-    <div class="h1" data-words="Спросите&nbsp;— <em>получите&nbsp;отчёт</em>"></div><div class="bar"></div>
-    <div class="sub">Модель работает на вашем сервере. Данные не покидают сеть, права пользователя соблюдаются</div></div>
-  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" src="clips/ai.webm"></video></div></div>
+  <div class="head"><div class="kicker" data-t="ai.kicker"></div>
+    <div class="h1" data-t="ai.h1"></div><div class="bar"></div>
+    <div class="sub" data-t="ai.sub"></div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" data-clip="ai"></video></div></div>
 </div>
 
 <div class="scene" id="s-sec">
-  <div class="head" style="top:250px"><div class="kicker">Безопасность</div>
-    <div class="h1" data-words="Защищено <em>по&nbsp;умолчанию</em>"></div><div class="bar"></div>
+  <div class="head" style="top:250px"><div class="kicker" data-t="sec.kicker"></div>
+    <div class="h1" data-t="sec.h1"></div><div class="bar"></div>
     <div class="badges">
-      <div class="badge" style="animation-delay:.89s"><b>●</b>Роли и права</div>
-      <div class="badge" style="animation-delay:1.33s"><b>●</b>Вход через домен</div>
-      <div class="badge" style="animation-delay:1.78s"><b>●</b>Журнал аудита</div>
-      <div class="badge" style="animation-delay:2.22s"><b>●</b>Шифрование паролей</div>
+      <div class="badge" style="animation-delay:.89s"><b>●</b><span data-t="sec.b1"></span></div>
+      <div class="badge" style="animation-delay:1.33s"><b>●</b><span data-t="sec.b2"></span></div>
+      <div class="badge" style="animation-delay:1.78s"><b>●</b><span data-t="sec.b3"></span></div>
+      <div class="badge" style="animation-delay:2.22s"><b>●</b><span data-t="sec.b4"></span></div>
     </div></div>
-  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><img class="shot" src="img/16_audit.jpg"></div></div>
+  <div class="win"><div class="chrome"><i></i><i></i><i></i></div><div class="cam"><video muted preload="auto" data-clip="audit"></video></div></div>
 </div>
 
 <div class="scene" id="outro">
   <img src="img/logo.svg" alt="">
   <div class="name">DWH</div>
-  <div class="tag">Ваши данные — под вашим контролем</div>
+  <div class="tag" data-t="outro.tag"></div>
   <div class="brand">ASGAR SYSTEMS</div>
-  <div class="cta">Запросите демонстрацию</div>
+  <div class="cta" data-t="outro.cta"></div>
 </div>
 
 <script>
+// Texts of the scenes in the language of the video (stage.html?lang=ru|en|az); clips come from clips/<name>.webm.
+const STR = {
+  ru: { 'intro.q': 'Все данные — <em>в одном месте</em>',
+    'sources.kicker': 'Источники', 'sources.h1': 'Подключение за&nbsp;<em>минуты</em>', 'sources.sub': 'PostgreSQL, REST API, файлы JSON и XML — только чтение, пароли под шифрованием',
+    'loads.kicker': 'Загрузки', 'loads.h1': 'Один клик&nbsp;— <em>данные&nbsp;в&nbsp;работе</em>', 'loads.sub': 'Или по расписанию. Статусы, строки и ошибки — в реальном времени',
+    'sql.kicker': 'Витрины данных', 'sql.h1': 'Витрина из&nbsp;SQL&nbsp;— <em>за&nbsp;минуту</em>', 'sql.sub': 'Подсказки таблиц, проверка на лету, публикация без участия DBA',
+    'charts.kicker': 'Отчётность', 'charts.h1': 'Витрины и&nbsp;графики&nbsp;— <em>быстро и&nbsp;удобно</em>', 'charts.sub': 'График настраивается за секунды, связанные панели, выгрузка в Excel и PDF',
+    'ai.kicker': 'ИИ-помощник', 'ai.h1': 'Спросите&nbsp;— <em>получите&nbsp;отчёт</em>', 'ai.sub': 'Модель работает на вашем сервере. Данные не покидают сеть, права пользователя соблюдаются',
+    'sec.kicker': 'Безопасность', 'sec.h1': 'Защищено <em>по&nbsp;умолчанию</em>', 'sec.b1': 'Роли и права', 'sec.b2': 'Вход через домен', 'sec.b3': 'Журнал аудита', 'sec.b4': 'Шифрование паролей',
+    'outro.tag': 'Ваши данные — под вашим контролем', 'outro.cta': 'Запросите демонстрацию' },
+  en: { 'intro.q': 'All your data — <em>in one place</em>',
+    'sources.kicker': 'Sources', 'sources.h1': 'Connected in&nbsp;<em>minutes</em>', 'sources.sub': 'PostgreSQL, REST API, JSON and XML files — read-only, passwords encrypted',
+    'loads.kicker': 'Data loads', 'loads.h1': 'One click&nbsp;— <em>data&nbsp;at&nbsp;work</em>', 'loads.sub': 'Or on a schedule. Statuses, rows and errors — in real time',
+    'sql.kicker': 'Data marts', 'sql.h1': 'A mart from&nbsp;SQL&nbsp;— <em>in&nbsp;a&nbsp;minute</em>', 'sql.sub': 'Table hints, live validation, publishing without a DBA',
+    'charts.kicker': 'Reporting', 'charts.h1': 'Marts and&nbsp;charts&nbsp;— <em>fast and&nbsp;easy</em>', 'charts.sub': 'Charts set up in seconds, linked panels, export to Excel and PDF',
+    'ai.kicker': 'AI assistant', 'ai.h1': 'Ask&nbsp;— <em>get&nbsp;a&nbsp;report</em>', 'ai.sub': 'The model runs on your server. Data never leaves your network, user rights are respected',
+    'sec.kicker': 'Security', 'sec.h1': 'Secure <em>by&nbsp;default</em>', 'sec.b1': 'Roles and rights', 'sec.b2': 'Domain sign-in', 'sec.b3': 'Audit log', 'sec.b4': 'Password encryption',
+    'outro.tag': 'Your data — under your control', 'outro.cta': 'Request a demo' },
+  az: { 'intro.q': 'Bütün məlumatlar — <em>bir yerdə</em>',
+    'sources.kicker': 'Mənbələr', 'sources.h1': 'Qoşulma —&nbsp;<em>dəqiqələr ərzində</em>', 'sources.sub': 'PostgreSQL, REST API, JSON və XML faylları — yalnız oxuma, parollar şifrələnir',
+    'loads.kicker': 'Yükləmələr', 'loads.h1': 'Bir klik&nbsp;— <em>məlumatlar&nbsp;işdə</em>', 'loads.sub': 'Və ya cədvəl üzrə. Statuslar, sətirlər və xətalar — real vaxtda',
+    'sql.kicker': 'Məlumat vitrinləri', 'sql.h1': 'SQL-dən vitrin&nbsp;— <em>bir&nbsp;dəqiqəyə</em>', 'sql.sub': 'Cədvəl ipucları, anında yoxlama, DBA olmadan dərc',
+    'charts.kicker': 'Hesabatlar', 'charts.h1': 'Vitrinlər və&nbsp;qrafiklər&nbsp;— <em>sürətli və&nbsp;rahat</em>', 'charts.sub': 'Qrafik saniyələr ərzində qurulur, əlaqəli panellər, Excel və PDF-ə ixrac',
+    'ai.kicker': 'Süni intellekt köməkçisi', 'ai.h1': 'Soruşun&nbsp;— <em>hesabat&nbsp;alın</em>', 'ai.sub': 'Model sizin serverinizdə işləyir. Məlumatlar şəbəkədən çıxmır, istifadəçi hüquqlarına əməl olunur',
+    'sec.kicker': 'Təhlükəsizlik', 'sec.h1': 'Standart olaraq <em>təhlükəsiz</em>', 'sec.b1': 'Rollar və hüquqlar', 'sec.b2': 'Domen hesabı ilə giriş', 'sec.b3': 'Audit jurnalı', 'sec.b4': 'Parolların şifrələnməsi',
+    'outro.tag': 'Məlumatlarınız — sizin nəzarətinizdə', 'outro.cta': 'Demo sifariş edin' },
+};
+const LANG = new URLSearchParams(location.search).get('lang') || 'ru';
+document.documentElement.lang = LANG;
+document.querySelectorAll('[data-t]').forEach(el => {
+  const html = STR[LANG][el.dataset.t];
+  if (el.classList.contains('h1')) el.dataset.words = html; else el.innerHTML = html;
+});
+document.querySelectorAll('video[data-clip]').forEach(v => { v.src = `clips/${v.dataset.clip}.webm`; });
+
 // Headline words: each word slides up in turn.
 document.querySelectorAll('.h1[data-words]').forEach(h => {
   const tmp = document.createElement('div'); tmp.innerHTML = h.dataset.words;
@@ -190,12 +224,12 @@ document.querySelectorAll('.h1[data-words]').forEach(h => {
 const BAR = 1.7778, DOWN = 0.889, bar = n => +(DOWN + n * BAR).toFixed(3);
 const TIMELINE = [
   { id: 'intro',     at: 0,       dur: bar(2) },
-  { id: 's-sources', at: bar(2),  dur: 3 * BAR },
+  { id: 's-sources', at: bar(2),  dur: 3 * BAR, clip: ['sources', 1.0], cam: [[1.5 * BAR, 1.3, 30, 35]] },
   { id: 's-loads',   at: bar(5),  dur: 4 * BAR, clip: ['loads', 1.05], cam: [[2 * BAR, 1.55, 72, 32], [3.75 * BAR, 1.0, 50, 50]] },
   { id: 's-sql',     at: bar(9),  dur: 4 * BAR, clip: ['sql', 1.45], cam: [[0.444, 1.35, 45, 40], [3 * BAR, 1.0, 50, 50]] },
   { id: 's-charts',  at: bar(13), dur: 7 * BAR, clip: ['charts', 1.6], cam: [[5.5 * BAR, 1.45, 45, 55], [6.75 * BAR, 1.0, 50, 50]] },
   { id: 's-ai',      at: bar(20), dur: 4 * BAR, clip: ['ai', 1.3], cam: [[2.5 * BAR, 1.5, 88, 45]] },
-  { id: 's-sec',     at: bar(24), dur: 3 * BAR },
+  { id: 's-sec',     at: bar(24), dur: 3 * BAR, clip: ['audit', 1.0], cam: [[1.5 * BAR, 1.3, 40, 40]] },
   { id: 'outro',     at: bar(27), dur: 4 * BAR },
 ];
 window.STAGE = { TIMELINE, started: null, done: false };
