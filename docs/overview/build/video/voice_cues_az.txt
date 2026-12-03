@@ -1,10 +1,10 @@
-# Azerbaijani take of 03.12.2026: ElevenLabs, voice Dmitry (Energetic and Confident), stability 50, similarity 75; 40.8 s.
+# Azerbaijani take of 03.12.2026: ElevenLabs, voice Abbas (Engaging Delivery), stability 50, similarity 75; 53.3 s.
 # Build: VOICE_CUES=voice_cues_az.txt NO_SUBS=1 OUT_NAME=DWH_promo_az.mp4
-1 0.10 4.13
-2 4.60 9.32
-3 9.76 13.83
-4 14.34 18.70
-5 19.20 24.30
-6 24.78 30.97
-7 31.32 35.37
-8 35.80 40.57
+1 0.00 4.18
+2 6.04 11.54
+3 11.89 16.84
+4 18.38 23.26
+5 24.76 31.28
+6 32.58 39.73
+7 41.05 46.66
+8 47.93 53.20
