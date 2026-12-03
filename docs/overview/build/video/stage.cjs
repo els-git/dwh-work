@@ -1,8 +1,9 @@
-// DWH promo v2, part 2: records stage.html (1920x1080) with the clips of part 1 and writes the narration subtitles.
+// DWH promo v2, part 2: renders stage.html (1920x1080) frame by frame with the clips of part 1 into stage_raw.mp4
+// (30 fps, every transition complete — a live screen recording drops frames without a GPU) and writes the subtitles.
 // Usage: [PROMO_LANG=ru|en|az] node stage.cjs <clips dir> <out dir>   then ./build.sh <out dir>
 // The clips must be recorded in the same language (PROMO_LANG=… node clips.cjs).
 const { chromium } = require('playwright');
-const http = require('http'); const fs = require('fs'); const path = require('path');
+const http = require('http'); const { spawn } = require('child_process'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '../../../..');
 const CLIPS = path.resolve(process.argv[2]); const OUT = path.resolve(process.argv[3]); fs.mkdirSync(OUT, { recursive: true });
 const files = {
@@ -36,24 +37,31 @@ const NARRATION = [
 
 (async () => {
   const clips = JSON.parse(fs.readFileSync(path.join(CLIPS, 'clips.json'), 'utf8'));
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } } });
-  const c0 = Date.now();
-  const page = await ctx.newPage();
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await page.goto('http://127.0.0.1:4312/stage.html?lang=' + (process.env.PROMO_LANG || 'ru'));
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(async () => Promise.all([...document.querySelectorAll('video')].map(v => v.readyState >= 3 ? 0
-    : new Promise(r => { v.addEventListener('canplaythrough', r, { once: true }); v.load(); }))));
-  await page.evaluate(c => window.startStage(c), clips);
-  await page.waitForFunction(() => window.STAGE.done, null, { timeout: 120000, polling: 200 });
-  await page.waitForTimeout(300);
-  const started = await page.evaluate(() => window.STAGE.started);
-  const video = page.video(); await ctx.close(); await browser.close(); srv.close();
-  fs.renameSync(await video.path(), path.join(OUT, 'stage_raw.webm'));
-  const offset = (started - c0) / 1000;
-  fs.writeFileSync(path.join(OUT, 'offset.txt'), offset.toFixed(3));
+  await page.evaluate(async () => Promise.all([...document.querySelectorAll('video')].map(v => v.readyState >= 2 ? 0
+    : new Promise(r => { v.addEventListener('loadeddata', r, { once: true }); v.load(); }))));
+  await page.evaluate(c => window.stageInit(c), clips);
+  // Frame by frame at FPS: every frame is drawn completely, then captured (CDP screenshot) and piped to ffmpeg.
+  const FPS = 30; const len = await page.evaluate(() => window.STAGE.LEN);
+  const enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-pix_fmt', 'yuv420p', path.join(OUT, 'stage_raw.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const cdp = await page.context().newCDPSession(page);
+  const frames = Math.round(len * FPS);
+  for (let i = 0; i < frames; i++) {
+    await page.evaluate(t => window.stageFrame(t), i / FPS);
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
+    if (!enc.stdin.write(Buffer.from(data, 'base64'))) await new Promise(r => enc.stdin.once('drain', r));
+    if (i % 300 === 0) console.log('frame', i, '/', frames);
+  }
+  enc.stdin.end(); await new Promise(r => enc.on('close', r));
+  await browser.close(); srv.close();
+  fs.rmSync(path.join(OUT, 'stage_raw.webm'), { force: true });
+  fs.writeFileSync(path.join(OUT, 'offset.txt'), '0');
   const fmt = s => { const ms = Math.round(s * 1000); const p = (n, w = 2) => String(n).padStart(w, '0');
     return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
   fs.writeFileSync(path.join(OUT, 'promo.srt'), NARRATION.map(([a, d, t], i) => `${i + 1}\n${fmt(a)} --> ${fmt(a + d)}\n${t}\n`).join('\n'));
-  console.log('STAGE_DONE offset', offset.toFixed(2));
+  console.log('STAGE_DONE frames', frames);
 })();

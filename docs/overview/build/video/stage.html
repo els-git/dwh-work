@@ -12,29 +12,32 @@
                font-family: 'Inter Display', Inter, 'DejaVu Sans', sans-serif; }
   #bg { position: absolute; inset: 0; background: radial-gradient(1200px 800px at 75% 35%, #134066 0%, transparent 60%),
         radial-gradient(900px 700px at 10% 90%, #3a2108 0%, transparent 55%), linear-gradient(160deg, var(--bg2), var(--bg1) 60%); }
-  #grid { position: absolute; inset: -200px; opacity: .13; animation: drift 40s linear infinite;
+  #grid { position: absolute; inset: -200px; opacity: .13; animation: drift 4s linear infinite;
           background-image: linear-gradient(#5a87b0 1px, transparent 1px), linear-gradient(90deg, #5a87b0 1px, transparent 1px);
           background-size: 80px 80px; transform: perspective(900px) rotateX(55deg) translateY(120px); transform-origin: 50% 100%; }
-  @keyframes drift { to { background-position: 0 800px, 0 800px; } }
-  .glow { position: absolute; width: 520px; height: 520px; border-radius: 50%; filter: blur(110px); opacity: .35; }
-  #g1 { background: #ff971c; left: -120px; top: 640px; animation: float 9s ease-in-out infinite alternate; }
-  body.run #grid { animation: drift 40s linear infinite, gridBeat 1.7778s .889s ease-out infinite; }
+  /* the grid moves by one cell and repeats: a transform, not a repaint of the background */
+  @keyframes drift { from { transform: perspective(900px) rotateX(55deg) translateY(120px); } to { transform: perspective(900px) rotateX(55deg) translateY(200px); } }
+  /* glows are ready gradients (a blur filter is too slow for the recorder without a GPU) */
+  .glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; opacity: .4; will-change: transform; }
+  #g1 { background: radial-gradient(circle, #ff971c 0, rgba(255,151,28,.35) 30%, transparent 68%); left: -320px; top: 440px; animation: float 9s ease-in-out infinite alternate; }
+  body.run #grid { animation: drift 4s linear infinite, gridBeat 1.7778s .889s ease-out infinite; }
   @keyframes gridBeat { 0% { opacity: .24; } 60%, 100% { opacity: .13; } }
-  #g2 { background: #2f7fd0; right: -80px; top: -120px; animation: float 11s ease-in-out infinite alternate-reverse; }
+  #g2 { background: radial-gradient(circle, #2f7fd0 0, rgba(47,127,208,.35) 30%, transparent 68%); right: -280px; top: -320px; animation: float 11s ease-in-out infinite alternate-reverse; }
   @keyframes float { to { transform: translate(140px, -80px) scale(1.2); } }
 
-  .scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; will-change: opacity, transform; }
   .scene.on { opacity: 1; }
   .scene.enter { animation: sceneIn .7s cubic-bezier(.2,.8,.2,1) both; }
   .scene.leave { animation: sceneOut .55s cubic-bezier(.6,0,.8,.4) both; }
-  @keyframes sceneIn { from { opacity: 0; transform: translateX(160px) scale(1.04); filter: blur(14px); } to { opacity: 1; transform: none; filter: none; } }
-  @keyframes sceneOut { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translateX(-220px) scale(.96); filter: blur(16px); } }
+  @keyframes sceneIn { from { opacity: 0; transform: translateX(160px) scale(1.04); } to { opacity: 1; transform: none; } }
+  @keyframes sceneOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-220px) scale(.96); } }
 
   /* orange sweep between scenes */
   #sweep { position: absolute; top: -10%; height: 120%; width: 46%; left: -60%; z-index: 50; transform: skewX(-14deg);
            background: linear-gradient(90deg, transparent, var(--acc) 30%, #ffb25a 50%, var(--acc) 70%, transparent); opacity: .92; }
   #sweep.go { animation: sweep .75s cubic-bezier(.7,0,.3,1) both; }
-  @keyframes sweep { from { left: -60%; } to { left: 120%; } }
+  #sweep { will-change: transform; }
+  @keyframes sweep { from { transform: translateX(0) skewX(-14deg); } to { transform: translateX(3460px) skewX(-14deg); } }
 
   /* headline block */
   .head { position: absolute; left: 80px; top: 290px; width: 580px; }
@@ -73,7 +76,7 @@
                        70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
   #intro .q { position: absolute; width: 100%; top: 400px; text-align: center; font-size: 92px; font-weight: 800; opacity: 0; }
   #intro.on .q { animation: qIn 1.2s 2.67s cubic-bezier(.2,.9,.2,1) forwards; }
-  @keyframes qIn { from { opacity: 0; transform: scale(1.3); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes qIn { from { opacity: 0; transform: scale(1.3); } to { opacity: 1; transform: none; } }
   #intro .q em { font-style: normal; color: var(--acc); }
 
   /* badges (security) */
@@ -92,9 +95,14 @@
   #outro.on .name { animation: fade .8s .44s ease forwards; }
   #outro .tag { font-size: 40px; color: var(--mut); opacity: 0; }
   #outro.on .tag { animation: fade .8s .89s ease forwards; }
-  #outro .cta { margin-top: 18px; font-size: 32px; font-weight: 700; color: #111; background: var(--acc); padding: 18px 44px; border-radius: 40px; opacity: 0; }
-  #outro.on .cta { animation: fade .6s 1.78s ease forwards, pulse 1.7778s 2.67s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 18px rgba(255,151,28,.0), 0 0 40px rgba(255,151,28,.6); } }
+  /* contact: a label and the e-mail in a frame (not a button: no pulse) */
+  #outro .contact { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 22px; }
+  #outro .contact .label { font-size: 26px; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; opacity: 0; }
+  #outro.on .contact .label { animation: fade .6s 1.78s ease forwards; }
+  #outro .contact .mail { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 700; color: #fff; padding: 16px 40px;
+                          border: 2px solid rgba(255,151,28,.7); border-radius: 16px; background: rgba(255,151,28,.08); opacity: 0; }
+  #outro.on .contact .mail { animation: fade .6s 2.22s ease forwards; }
+  #outro .contact svg { width: 40px; height: 40px; }
   #outro .brand { font-size: 24px; letter-spacing: .4em; color: var(--acc); opacity: 0; }
   #outro.on .brand { animation: fade .8s 1.33s ease forwards; }
 </style>
@@ -165,7 +173,8 @@
   <div class="name">DWH</div>
   <div class="tag" data-t="outro.tag"></div>
   <div class="brand">ASGAR SYSTEMS</div>
-  <div class="cta" data-t="outro.cta"></div>
+  <div class="contact"><div class="label" data-t="outro.cta"></div>
+    <div class="mail"><svg viewBox="0 0 24 24" fill="none" stroke="#ff971c" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>info@asgarsystems.com</div></div>
 </div>
 
 <script>
@@ -178,7 +187,7 @@ const STR = {
     'charts.kicker': 'Отчётность', 'charts.h1': 'Витрины и&nbsp;графики&nbsp;— <em>быстро и&nbsp;удобно</em>', 'charts.sub': 'График настраивается за секунды, связанные панели, выгрузка в Excel и PDF',
     'ai.kicker': 'ИИ-помощник', 'ai.h1': 'Спросите&nbsp;— <em>получите&nbsp;отчёт</em>', 'ai.sub': 'Модель работает на вашем сервере. Данные не покидают сеть, права пользователя соблюдаются',
     'sec.kicker': 'Безопасность', 'sec.h1': 'Защищено <em>по&nbsp;умолчанию</em>', 'sec.b1': 'Роли и права', 'sec.b2': 'Вход через домен', 'sec.b3': 'Журнал аудита', 'sec.b4': 'Шифрование паролей',
-    'outro.tag': 'Ваши данные — под вашим контролем', 'outro.cta': 'Запросите демонстрацию' },
+    'outro.tag': 'Ваши данные — под вашим контролем', 'outro.cta': 'Демонстрация и вопросы' },
   en: { 'intro.q': 'All your data — <em>in one place</em>',
     'sources.kicker': 'Sources', 'sources.h1': 'Connected in&nbsp;<em>minutes</em>', 'sources.sub': 'PostgreSQL, REST API, JSON and XML files — read-only, passwords encrypted',
     'loads.kicker': 'Data loads', 'loads.h1': 'One click&nbsp;— <em>data&nbsp;at&nbsp;work</em>', 'loads.sub': 'Or on a schedule. Statuses, rows and errors — in real time',
@@ -186,7 +195,7 @@ const STR = {
     'charts.kicker': 'Reporting', 'charts.h1': 'Marts and&nbsp;charts&nbsp;— <em>fast and&nbsp;easy</em>', 'charts.sub': 'Charts set up in seconds, linked panels, export to Excel and PDF',
     'ai.kicker': 'AI assistant', 'ai.h1': 'Ask&nbsp;— <em>get&nbsp;a&nbsp;report</em>', 'ai.sub': 'The model runs on your server. Data never leaves your network, user rights are respected',
     'sec.kicker': 'Security', 'sec.h1': 'Secure <em>by&nbsp;default</em>', 'sec.b1': 'Roles and rights', 'sec.b2': 'Domain sign-in', 'sec.b3': 'Audit log', 'sec.b4': 'Password encryption',
-    'outro.tag': 'Your data — under your control', 'outro.cta': 'Request a demo' },
+    'outro.tag': 'Your data — under your control', 'outro.cta': 'Demo and questions' },
   az: { 'intro.q': 'Bütün məlumatlar — <em>bir yerdə</em>',
     'sources.kicker': 'Mənbələr', 'sources.h1': 'Qoşulma —&nbsp;<em>dəqiqələr ərzində</em>', 'sources.sub': 'PostgreSQL, REST API, JSON və XML faylları — yalnız oxuma, parollar şifrələnir',
     'loads.kicker': 'Yükləmələr', 'loads.h1': 'Bir klik&nbsp;— <em>məlumatlar&nbsp;işdə</em>', 'loads.sub': 'Və ya cədvəl üzrə. Statuslar, sətirlər və xətalar — real vaxtda',
@@ -194,7 +203,7 @@ const STR = {
     'charts.kicker': 'Hesabatlar', 'charts.h1': 'Vitrinlər və&nbsp;qrafiklər&nbsp;— <em>sürətli və&nbsp;rahat</em>', 'charts.sub': 'Qrafik saniyələr ərzində qurulur, əlaqəli panellər, Excel və PDF-ə ixrac',
     'ai.kicker': 'Süni intellekt köməkçisi', 'ai.h1': 'Soruşun&nbsp;— <em>hesabat&nbsp;alın</em>', 'ai.sub': 'Model sizin serverinizdə işləyir. Məlumatlar şəbəkədən çıxmır, istifadəçi hüquqlarına əməl olunur',
     'sec.kicker': 'Təhlükəsizlik', 'sec.h1': 'Standart olaraq <em>təhlükəsiz</em>', 'sec.b1': 'Rollar və hüquqlar', 'sec.b2': 'Domen hesabı ilə giriş', 'sec.b3': 'Audit jurnalı', 'sec.b4': 'Parolların şifrələnməsi',
-    'outro.tag': 'Məlumatlarınız — sizin nəzarətinizdə', 'outro.cta': 'Demo sifariş edin' },
+    'outro.tag': 'Məlumatlarınız — sizin nəzarətinizdə', 'outro.cta': 'Demo və suallar' },
 };
 const LANG = new URLSearchParams(location.search).get('lang') || 'ru';
 document.documentElement.lang = LANG;
@@ -232,30 +241,42 @@ const TIMELINE = [
   { id: 's-sec',     at: bar(24), dur: 3 * BAR, clip: ['audit', 1.0], cam: [[1.5 * BAR, 1.3, 40, 40]] },
   { id: 'outro',     at: bar(27), dur: 4 * BAR },
 ];
-window.STAGE = { TIMELINE, started: null, done: false };
-window.startStage = (clips) => {
-  const t0 = performance.now(); window.STAGE.started = Date.now(); document.body.classList.add('run');
-  const at = (sec, fn) => setTimeout(fn, Math.max(0, t0 + sec * 1000 - performance.now()));
+window.STAGE = { TIMELINE, LEN: TIMELINE[TIMELINE.length - 1].at + TIMELINE[TIMELINE.length - 1].dur };
+// Frame-by-frame rendering (stage.cjs): the page is driven by a virtual clock. Events of the timeline change classes at
+// their exact second; every CSS animation is paused and set to (clock − its birth); clips are sought to their frame.
+// Nothing depends on how fast the machine draws, so every frame of a transition is there.
+let EVENTS = null, CLIPS = null, fired = 0;
+const born = new Map();
+function adopt(time) { for (const a of document.getAnimations()) if (!born.has(a)) { a.pause(); born.set(a, time); } }
+function buildEvents() {
+  const ev = [{ t: 0, fn: () => document.body.classList.add('run') }];
   TIMELINE.forEach((s, i) => {
-    const el = document.getElementById(s.id);
-    const video = el.querySelector('video'); const cam = el.querySelector('.cam');
-    if (video && s.clip) { video.currentTime = clips[s.clip[0]].start; video.playbackRate = s.clip[1]; }
-    at(s.at, () => {
-      el.classList.add('on', 'enter');
-      if (video) { video.playbackRate = s.clip[1]; video.play(); }
-    });
-    (s.cam || []).forEach(([sec, scale, x, y]) => at(s.at + sec, () => {
-      cam.style.transformOrigin = `${x}% ${y}%`; cam.style.transform = `scale(${scale})`;
-    }));
+    const el = document.getElementById(s.id); const cam = el.querySelector('.cam');
+    ev.push({ t: s.at, fn: () => el.classList.add('on', 'enter') });
+    (s.cam || []).forEach(([sec, scale, x, y]) => ev.push({ t: s.at + sec, fn: () => {
+      cam.style.transformOrigin = `${x}% ${y}%`; cam.style.transform = `scale(${scale})`; } }));
     if (i + 1 < TIMELINE.length) {
       // the sweep covers the middle of the screen right on the downbeat of the cut
-      at(s.at + s.dur - 0.3, () => { const sw = document.getElementById('sweep'); sw.classList.remove('go'); void sw.offsetWidth; sw.classList.add('go'); });
-      at(s.at + s.dur - 0.12, () => { el.classList.remove('enter'); el.classList.add('leave'); });
-      at(s.at + s.dur + 0.4, () => { el.classList.remove('on', 'leave'); if (video) video.pause(); });
+      ev.push({ t: s.at + s.dur - 0.3, fn: () => { const sw = document.getElementById('sweep'); sw.classList.remove('go'); void sw.offsetWidth; sw.classList.add('go'); } });
+      ev.push({ t: s.at + s.dur - 0.12, fn: () => { el.classList.remove('enter'); el.classList.add('leave'); } });
+      ev.push({ t: s.at + s.dur + 0.4, fn: () => el.classList.remove('on', 'leave') });
     }
   });
-  const last = TIMELINE[TIMELINE.length - 1];
-  at(last.at + last.dur, () => { window.STAGE.done = true; });
+  return ev.sort((x, y) => x.t - y.t);
+}
+window.stageInit = (clips) => { CLIPS = clips; EVENTS = buildEvents(); document.querySelectorAll('video').forEach(v => v.pause()); adopt(0); };
+window.stageFrame = async (t) => {
+  while (fired < EVENTS.length && EVENTS[fired].t <= t + 1e-6) { const e = EVENTS[fired++]; e.fn(); adopt(e.t); }
+  for (const [a, b0] of born) { if (a.playState !== 'idle') a.currentTime = Math.max(0, (t - b0) * 1000); }
+  const seeks = [];
+  TIMELINE.forEach(s => {
+    if (!s.clip || t < s.at - 0.05 || t > s.at + s.dur + 0.5) return;
+    const v = document.getElementById(s.id).querySelector('video');
+    const want = Math.min(CLIPS[s.clip[0]].end - 0.05, CLIPS[s.clip[0]].start + (t - s.at) * s.clip[1]);
+    if (Math.abs(v.currentTime - want) > 0.001) seeks.push(new Promise(r => { v.addEventListener('seeked', r, { once: true }); v.currentTime = want; }));
+  });
+  await Promise.all(seeks);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 </script>
 </body>

@@ -17,9 +17,10 @@ VOICE=$3
 START=${MUSIC_START:-14.26}
 LEN=56
 OFF=$(cat "$D/offset.txt")
+RAW="$D/stage_raw.mp4"; [ -f "$RAW" ] || RAW="$D/stage_raw.webm"
 STYLE="FontName=Inter,FontSize=13,PrimaryColour=&H00FFFFFF,BackColour=&H90000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=28,Alignment=2"
 video() {  # $1 subtitles, $2 output
-  ffmpeg -y -loglevel error -ss "$OFF" -i "$D/stage_raw.webm" -t $LEN -vf "fps=30,subtitles=$1:force_style='$STYLE'" \
+  ffmpeg -y -loglevel error -ss "$OFF" -i "$RAW" -t $LEN -vf "fps=30,subtitles=$1:force_style='$STYLE'" \
     -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p -movflags +faststart -an "$2"
 }
 video "$D/promo.srt" "$D/DWH_promo_ru_silent.mp4"
@@ -32,7 +33,7 @@ fi
 if [ -n "$VOICE" ]; then
   python3 "$HERE/voice.py" "$VOICE" "${VOICE_CUES:-$HERE/voice_cues.txt}" "$D"
   if [ -n "$NO_SUBS" ]; then
-    ffmpeg -y -loglevel error -ss "$OFF" -i "$D/stage_raw.webm" -t $LEN -vf "fps=30" \
+    ffmpeg -y -loglevel error -ss "$OFF" -i "$RAW" -t $LEN -vf "fps=30" \
       -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p -an "$D/voice_video.mp4"
   else
     video "$D/promo_voice.srt" "$D/voice_video.mp4"
