@@ -5,6 +5,8 @@
 #   ./build.sh <out dir> <music.mp3> <voice.mp3>  -> + DWH_promo_ru_voice.mp4 (phrases by voice_cues.txt,
 #      subtitles at the real phrase times, the music is ducked under the voice)
 #   VOICE_CUES=<file> — another cue file for another take (default voice_cues.txt).
+#   NO_SUBS=1 — the voice version without subtitles (English and Azerbaijani versions).
+#   OUT_NAME=<name> — the file name of the voice version (default DWH_promo_ru_voice.mp4).
 # The track is laid from MUSIC_START seconds (default 14.26 — the scenes of stage.html follow its beat from there),
 # fading in for 0.5 s and out over the last 3 s.
 set -e
@@ -29,10 +31,15 @@ if [ -n "$MUSIC" ]; then
 fi
 if [ -n "$VOICE" ]; then
   python3 "$HERE/voice.py" "$VOICE" "${VOICE_CUES:-$HERE/voice_cues.txt}" "$D"
-  video "$D/promo_voice.srt" "$D/voice_video.mp4"
+  if [ -n "$NO_SUBS" ]; then
+    ffmpeg -y -loglevel error -ss "$OFF" -i "$D/stage_raw.webm" -t $LEN -vf "fps=30" \
+      -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p -an "$D/voice_video.mp4"
+  else
+    video "$D/promo_voice.srt" "$D/voice_video.mp4"
+  fi
   ffmpeg -y -loglevel error -i "$D/voice_video.mp4" -ss "$START" -t $LEN -i "$MUSIC" -i "$D/voice_track.wav" -filter_complex \
     "[1:a]$MUS,volume=0.75[m];[2:a]asplit=2[vs][vo];[m][vs]sidechaincompress=threshold=0.02:ratio=6:attack=30:release=500[md];[md][vo]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]" \
-    -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart "$D/DWH_promo_ru_voice.mp4"
+    -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart "$D/${OUT_NAME:-DWH_promo_ru_voice.mp4}"
   rm -f "$D/voice_video.mp4"
 fi
-for f in "$D"/DWH_promo_ru_*.mp4; do echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")"; done
+for f in "$D"/DWH_promo_*.mp4; do echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")"; done

@@ -1,0 +1,10 @@
+# English take of 03.12.2026: ElevenLabs, voice Dmitry (Energetic and Confident), stability 50, similarity 75; 40.8 s.
+# Build: VOICE_CUES=voice_cues_en.txt NO_SUBS=1 OUT_NAME=DWH_promo_en.mp4
+1 0.10 4.13
+2 4.60 9.32
+3 9.76 13.83
+4 14.34 18.70
+5 19.20 24.30
+6 24.78 30.97
+7 31.32 35.37
+8 35.80 40.57
