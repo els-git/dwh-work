@@ -21,8 +21,8 @@ def main(scene: str, voice: str, out: str) -> None:
         parts.append(f"[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS,adelay={ms}|{ms}[l{i}]"); labels.append(f"[l{i}]")
     length = max(starts[i] + (t[i + 1] - t[i]) for i in range(len(t) - 1)) + 0.8
     if meta: length = max(length, meta['end'] - meta['begin'] + 0.3)
-    graph = ";".join(parts) + ";" + "".join(labels) + f"amix=inputs={len(labels)}:normalize=0,apad,atrim=0:{length:.2f},aformat=sample_rates=48000:channel_layouts=stereo[a]"
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', voice, '-filter_complex', graph, '-map', '[a]', str(Path(out) / f'voice_{scene}.wav')], check=True)
+    graph = ";".join(parts) + ";" + "".join(labels) + f"amix=inputs={len(labels)}:normalize=0,apad=whole_dur={length:.2f},atrim=0:{length:.2f},aformat=sample_rates=48000:channel_layouts=stereo[a]"
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', voice, '-filter_complex', graph, '-map', '[a]', '-t', f'{length:.2f}', str(Path(out) / f'voice_{scene}.wav')], stdin=subprocess.DEVNULL, check=True)
     print(f'{length:.2f}')
 
 
