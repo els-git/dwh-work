@@ -21,7 +21,7 @@ const srv = http.createServer((req, res) => {
     res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1 });
     return fs.createReadStream(p, { start: a, end: b }).pipe(res); }
   res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes' }); fs.createReadStream(p).pipe(res);
-}).listen(4312);
+}).listen(0, '127.0.0.1');  // a free port: several languages can be rendered at the same time
 
 // Narration (shown as subtitles until the voice is recorded): [second, seconds shown, text].
 const NARRATION = [
@@ -39,7 +39,7 @@ const NARRATION = [
   const clips = JSON.parse(fs.readFileSync(path.join(CLIPS, 'clips.json'), 'utf8'));
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  await page.goto('http://127.0.0.1:4312/stage.html?lang=' + (process.env.PROMO_LANG || 'ru'));
+  await page.goto(`http://127.0.0.1:${srv.address().port}/stage.html?lang=` + (process.env.PROMO_LANG || 'ru'));
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(async () => Promise.all([...document.querySelectorAll('video')].map(v => v.readyState >= 2 ? 0
     : new Promise(r => { v.addEventListener('loadeddata', r, { once: true }); v.load(); }))));
