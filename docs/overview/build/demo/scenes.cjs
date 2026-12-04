@@ -93,7 +93,7 @@ const SCENES = [
       await type(field('Code'), 'CORE_BANKING', 25); await type(field('Name'), 'Core Banking', 25);
       await pick(field('Source type'), 'POSTGRESQL'); await wait(200);
       await pick(field('Module'), 'CDP'); await wait(200);
-      await type(field('Description'), 'Customers and loan contracts', 15);
+      await field('Description').fill('Customers and loan contracts'); await wait(200);
       await click(btn('Save')); await wait(700);
     },
     async ({ page, click, type, field, btn, wait, pick }) => {
@@ -108,16 +108,16 @@ const SCENES = [
       const pw = field('Password or token'); await hl(pw.locator('xpath=ancestor::label[1]')); await type(pw, 'S3cure-Reader-Pass', 30);
       await click(btn('Save credential')); await wait(900); await hl(null);
       const st = page.getByText(/credential/i).filter({ hasText: /ACTIVE|K2026/ }).first();
-      if (await st.count()) { await hl(st); await wait(1870); await hl(null); }
+      if (await st.count()) { await hl(st); await wait(1309); await hl(null); }
     },
     async ({ page, click, btn, hl, wait, pick }) => {
-      await click(btn('Test connection')); await wait(1020);
-      const ok = page.getByText(/Connection OK/).first(); if (await ok.count()) { await hl(ok); await wait(2400); await hl(null); }
+      await click(btn('Test connection')); await wait(714);
+      const ok = page.getByText(/Connection OK/).first(); if (await ok.count()) { await hl(ok); await wait(1680); await hl(null); }
     },
     async ({ page, click, btn, hl, wait, pick }) => {
-      await click(btn('Capture schema snapshot')); await wait(1020);
+      await click(btn('Capture schema snapshot')); await wait(714);
       console.log('SNAP', JSON.stringify(await page.locator('text=/snapshot/i').allInnerTexts()));
-      const ok = page.getByText(/Schema snapshot saved/).first(); if (await ok.count()) { await hl(ok); await wait(2400); await hl(null); }
+      const ok = page.getByText(/Schema snapshot saved/).first(); if (await ok.count()) { await hl(ok); await wait(1680); await hl(null); }
       console.log('BTNS', JSON.stringify(await page.getByRole('button').allInnerTexts()));
     },
   ] },
@@ -136,28 +136,28 @@ const SCENES = [
       await click(page.locator('tr', { hasText: 'loans' }).getByRole('button', { name: 'Mapping' })); await wait(850);
       const fields = page.locator('table').filter({ hasText: 'SOURCE FIELD' }).first();
       await fields.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(700);
-      await hl(fields); await wait(1275);
-      await hl(fields.locator('tr', { hasText: 'contract_id' })); await wait(1360);
+      await hl(fields); await wait(892);
+      await hl(fields.locator('tr', { hasText: 'contract_id' })); await wait(951);
       const strat = page.locator('label').filter({ hasText: /^\s*Strategy/ });
       await strat.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(600);
-      await hl(strat.locator('xpath=..')); await wait(2400); await hl(null);
+      await hl(strat.locator('xpath=..')); await wait(1680); await hl(null);
       await click(btn('Save draft')); await wait(600); },
     async ({ page, click, hl, btn, wait, pick }) => {
       await click(btn('Check')); await wait(850);
       const ok = page.getByText('Check passed', { exact: true }).first();
-      if (await ok.count()) { await hl(ok); await wait(2400); await hl(null); } },
+      if (await ok.count()) { await hl(ok); await wait(1680); await hl(null); } },
     async ({ page, click, hl, btn, wait, pick }) => {
       await click(btn('Publish')); await wait(850);
       const plan = page.locator('pre, .confirm-details, [class*=confirm] [class*=detail]').filter({ hasText: 'CREATE TABLE' }).first();
-      if (await plan.count()) { await hl(plan); await wait(2400); await hl(null); }
-      await click(btn('Publish').last()); await wait(1020); },
+      if (await plan.count()) { await hl(plan); await wait(1680); await hl(null); }
+      await click(btn('Publish').last()); await wait(714); },
     async ({ page, click, hl, btn, wait, pick }) => {
       const t = page.getByRole('button', { name: 'STG → ODS' }); await t.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(500);
       await click(t); await wait(850);
       const fields = page.locator('table').filter({ hasText: 'TRANSFORM' }).first();
-      if (await fields.count()) { await fields.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(600); await hl(fields); await wait(1870); await hl(null); }
+      if (await fields.count()) { await fields.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(600); await hl(fields); await wait(1309); await hl(null); }
       await click(btn('Save draft')); await wait(500); await click(btn('Check')); await wait(800);
-      await click(btn('Publish')); await wait(900); await click(btn('Publish').last()); await wait(1020);
+      await click(btn('Publish')); await wait(900); await click(btn('Publish').last()); await wait(714);
       await page.screenshot({ path: process.argv[2] + '/S05_end.png' }); },
   ] },
   { id: 'S06', state: { coreBanking: true, customersObject: true, loansObject: true, published: true, customersFailed: true }, lines: [
@@ -185,8 +185,8 @@ const SCENES = [
   { id: 'S07', lines: [
     async ({ nav, tab, page, click, type, field, wait, pick }) => { await nav('Administration'); await tab('DM marts'); await wait(700);
       await type(field('Code (dm table)'), 'loan_contracts', 30);
-      const title = page.locator('label').filter({ hasText: /^\s*Title/ }).locator('input').last(); await type(title, 'Loan contracts', 30);
-      await type(field('Description for the model'), 'One row per loan contract: customer, product, contract date, amount and status', 8);
+      const title = page.locator('label').filter({ hasText: /^\s*Title/ }).locator('input').last(); await title.fill('Loan contracts'); await wait(200);
+      await field('Description for the model').fill('One row per loan contract: customer, product, contract date, amount and status'); await wait(300);
       await click(page.getByText('Available to the AI assistant')); await wait(200);
       await click(page.getByRole('button', { name: 'Save', exact: true }).last()); await wait(800);
       await click(page.getByRole('button', { name: 'New draft' })); await wait(850);
@@ -200,69 +200,70 @@ const SCENES = [
         else await page.keyboard.type(ch); await wait(d); } };
       await page.keyboard.insertText('SELECT l.contract_id, l.customer_id, c.full_name AS customer_name,'); await wait(300);
       await page.keyboard.press('Enter'); await page.keyboard.insertText('l.product, l.contract_date, l.amount, l.status'); await wait(300);
-      await sql('\nFROM ods.', 70); await wait(1700);
-      await sql('public_loans l\nJOIN ods.public_customers c ON c.', 30); await wait(1700);
-      await sql('customer_id = l.customer_id', 30); await page.keyboard.press('Escape'); },
+      await sql('\nFROM ods.', 60); await wait(1120);
+      await page.keyboard.insertText('public_loans l'); await page.keyboard.press('Escape'); await page.keyboard.press('Enter');
+      await page.keyboard.insertText('JOIN ods.public_customers c ON '); await sql('c.', 90); await wait(1190);
+      await page.keyboard.insertText('customer_id = l.customer_id'); await page.keyboard.press('Escape'); },
     async ({ page, wait, pick }) => {
       const sql = async (text, d = 60) => { for (const ch of text) { if (ch === '\n') { await page.keyboard.press('Escape'); await page.keyboard.press('Enter'); } else await page.keyboard.type(ch); await wait(d); } };
-      await sql('\nWHERE l.stauts', 70); await page.keyboard.press('Escape'); await wait(1870);
+      await sql('\nWHERE l.stauts', 70); await page.keyboard.press('Escape'); await wait(1309);
       await page.screenshot({ path: process.argv[2] + '/S07_err.png' });
       for (let i = 0; i < 4; i++) { await page.keyboard.press('Backspace'); await wait(90); }
-      await sql('atus <> \'DRAFT\'', 70); await page.keyboard.press('Escape'); await wait(1275); },
+      await sql('atus <> \'DRAFT\'', 70); await page.keyboard.press('Escape'); await wait(892); },
     async ({ page, click, btn, hl, wait, pick }) => {
-      await click(btn('Format')); await wait(900); await hl(page.locator('.dm-sql-editor')); await wait(2400); await hl(null); },
+      await click(btn('Format')); await wait(900); await hl(page.locator('.dm-sql-editor')); await wait(1680); await hl(null); },
     async ({ page, click, btn, hl, wait, pick }) => {
-      await click(btn('Check the query')); await wait(1105);
+      await click(btn('Check the query')); await wait(773);
       const cols = page.getByText('Columns of the mart').first();
       if (await cols.count()) { await cols.evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'smooth' })); await wait(800); }
-      const t1 = page.locator('table').filter({ hasText: 'contract_id' }).first(); await hl(t1); await wait(2400);
-      const t2 = page.locator('table').filter({ hasText: 'John Smith' }).first(); if (await t2.count()) { await t2.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(700); await hl(t2); await wait(2400); }
+      const t1 = page.locator('table').filter({ hasText: 'contract_id' }).first(); await hl(t1); await wait(1680);
+      const t2 = page.locator('table').filter({ hasText: 'John Smith' }).first(); if (await t2.count()) { await t2.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(700); await hl(t2); await wait(1680); }
       await hl(null); },
     async ({ page, click, btn, hl, wait, pick }) => {
       const keyRow = page.locator('tr', { hasText: 'contract_id' }).filter({ has: page.locator('input[type=radio]') }).first();
       await keyRow.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })); await wait(700);
-      await hl(keyRow); await click(keyRow.locator('input[type=radio]')); await wait(1275); await hl(null);
+      await hl(keyRow); await click(keyRow.locator('input[type=radio]')); await wait(892); await hl(null);
       await click(btn('Save the query')); await wait(900); await click(btn('Publish')); await wait(935);
-      await hl(page.getByText(/reports see the previous data until/).first()); await wait(2400); await hl(null);
-      await click(btn('Publish').last()); await wait(1275);
+      await hl(page.getByText(/reports see the previous data until/).first()); await wait(1680); await hl(null);
+      await click(btn('Publish').last()); await wait(892);
       await page.screenshot({ path: process.argv[2] + '/S07_done.png' }); },
   ] },
   { id: 'S08', lines: [
     async ({ nav, tab, page, click, wait, pick }) => { await nav('Reporting'); await tab('Marts'); await wait(700);
-      await click(page.locator('.saved-folder', { hasText: 'Loan contracts' })); await wait(1275); },
+      await click(page.locator('.saved-folder', { hasText: 'Loan contracts' })); await wait(892); },
     async ({ page, click, btn, hl, wait, pick }) => {
       await click(btn('+ Filter')); await wait(500); const f = page.locator('.mart-filter').first();
       await pick(f.locator('select').first(), 'contract_date'); await wait(250); await pick(f.locator('select').nth(1), { label: 'from' }); await wait(250);
       const v = f.locator('input').first(); await click(v); await v.fill('2026-04-01'); await wait(400);
       await click(btn('Apply')); await wait(935);
       const fmt = page.locator('.mart-export select').last(); await pick(fmt, 'PDF'); await wait(300);
-      await hl(page.locator('.mart-export').first()); await wait(2400); await hl(null); },
-    async ({ page, click, btn, wait, pick }) => { await click(btn('Chart')); await wait(1020); },
+      await hl(page.locator('.mart-export').first()); await wait(1680); await hl(null); },
+    async ({ page, click, btn, wait, pick }) => { await click(btn('Chart')); await wait(714); },
     async ({ page, click, type, hl, wait, pick }) => { const dlg = page.locator('.report-chart-dialog'); const c1 = dlg.locator('.report-chart-card').nth(0);
-      await type(c1.locator('label', { hasText: 'Title' }).locator('input'), 'Contracts by month', 30);
+      await c1.locator('label', { hasText: 'Title' }).locator('input').fill('Contracts by month'); await wait(200);
       const ax = c1.locator('label', { hasText: 'Axis' }).locator('select'); await pick(ax.first(), 'contract_date'); await wait(400);
       if (await ax.count() > 1) await pick(ax.nth(1), 'MONTH'); await wait(300);
-      const val = c1.locator('label', { hasText: 'Value' }).locator('select').first(); await pick(val, { label: 'Count' }); await wait(1020);
-      await hl(c1.locator('canvas')); await wait(1275); await hl(null); },
+      const val = c1.locator('label', { hasText: 'Value' }).locator('select').first(); await pick(val, { label: 'Count' }); await wait(714);
+      await hl(c1.locator('canvas')); await wait(892); await hl(null); },
     async ({ page, click, type, hl, wait, pick }) => { const dlg = page.locator('.report-chart-dialog');
       await click(dlg.getByRole('button', { name: '+ Second panel' })); await wait(500); const c2 = dlg.locator('.report-chart-card').nth(1);
-      await type(c2.locator('label', { hasText: 'Title' }).locator('input'), 'Share by month', 30);
+      await c2.locator('label', { hasText: 'Title' }).locator('input').fill('Share by month'); await wait(200);
       await click(c2.getByRole('button', { name: 'Pie', exact: true })); await wait(300);
       const ax = c2.locator('label', { hasText: 'Axis' }).locator('select'); await pick(ax.first(), 'contract_date'); await wait(300);
       if (await ax.count() > 1) await pick(ax.nth(1), 'MONTH');
       await pick(c2.locator('label', { hasText: 'Value' }).locator('select').first(), { label: 'Count' }); await wait(300);
-      await click(c2.getByText('Link to a click on panel 1')); await wait(300); await click(dlg.getByRole('button', { name: 'Side by side' })); await wait(1020); },
+      await click(c2.getByText('Link to a click on panel 1')); await wait(300); await click(dlg.getByRole('button', { name: 'Side by side' })); await wait(714); },
     async ({ page, click, hl, wait, pick }) => { const dlg = page.locator('.report-chart-dialog');
-      await hl(dlg.locator('.report-chart-card').nth(0).locator('canvas')); await wait(1870); await hl(null);
-      await click(dlg.getByRole('button', { name: 'Save', exact: true })); await wait(1530);
-      await hl(page.locator('.report-chart-panels')); await wait(2400); await hl(null); },
+      await hl(dlg.locator('.report-chart-card').nth(0).locator('canvas')); await wait(1309); await hl(null);
+      await click(dlg.getByRole('button', { name: 'Save', exact: true })); await wait(1071);
+      await hl(page.locator('.report-chart-panels')); await wait(1680); await hl(null); },
     async ({ page, click, hl, wait, pick }) => { const p1 = page.locator('.report-chart-panel').first();
-      await click(p1.getByRole('button', { name: 'Values', exact: true })); await wait(1275);
-      const p2 = page.locator('.report-chart-panel').nth(1); await click(p2.getByRole('button', { name: 'Values', exact: true })); await wait(1200);
+      await click(p1.getByRole('button', { name: 'Values', exact: true })); await wait(892);
+      const p2 = page.locator('.report-chart-panel').nth(1); await click(p2.getByRole('button', { name: 'Values', exact: true })); await wait(840);
       const cv = p1.locator('canvas'); const b = await cv.boundingBox(); await page.mouse.move(b.x + b.width * 0.72, b.y + b.height * 0.78, { steps: 16 }); await wait(300);
-      await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(2200); if (process.argv.includes('--probe')) await page.screenshot({ path: process.argv[2] + '/S08_click.png' });
-      const chip = p2.locator('.report-chart-chip'); if (await chip.count()) { await hl(chip); await wait(1200); await hl(null); await click(chip); await wait(900); }
-      await hl(p1.getByRole('button', { name: 'PNG' })); await wait(2400); await hl(null);
+      await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(1540); if (process.argv.includes('--probe')) await page.screenshot({ path: process.argv[2] + '/S08_click.png' });
+      const chip = p2.locator('.report-chart-chip'); if (await chip.count()) { await hl(chip); await wait(840); await hl(null); await click(chip); await wait(900); }
+      await hl(p1.getByRole('button', { name: 'PNG' })); await wait(1680); await hl(null);
       await page.screenshot({ path: process.argv[2] + '/S08_end.png' }); },
   ] },
   { id: 'S09', state: { asAnalyst: true }, lines: [
@@ -292,7 +293,7 @@ const SCENES = [
       await page.screenshot({ path: process.argv[2] + '/S10_open.png' }); },
     async ({ page, click, btn, wait, pick }) => { const row = page.locator('tr', { hasText: 'John Smith' }).first();
       await click(row.getByRole('button', { name: 'Chart' })); await wait(1020); const dlg = page.locator('.report-chart-dialog'); const c1 = dlg.locator('.report-chart-card').nth(0);
-      for (const ch of 'Contracts by product') { await c1.locator('label', { hasText: 'Title' }).locator('input').type(ch); await wait(30); }
+      await c1.locator('label', { hasText: 'Title' }).locator('input').fill('Contracts by product'); await wait(200);
       await click(c1.getByRole('button', { name: 'Pie', exact: true })); await wait(300);
       const ax = c1.locator('label', { hasText: 'Axis' }).locator('select').first(); await pick(ax, 'product'); await wait(300);
       await pick(c1.locator('label', { hasText: 'Value' }).locator('select').first(), { label: 'Count' }); await wait(1275); },

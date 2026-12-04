@@ -63,20 +63,20 @@ async function record(browser, scene) {
     return r.fulfill({ json: res });
   });
   const wait = ms => page.waitForTimeout(ms);
-  const moveTo = async (loc, dx = 0.5, dy = 0.5, steps = 18) => {
+  const moveTo = async (loc, dx = 0.5, dy = 0.5, steps = 12) => {
     // keep the target well inside the screen: not under the floating Assistant button, not at an edge
     await loc.evaluate(e => { const r = e.getBoundingClientRect(); let p = e.parentElement;   // inside scrolled panels (chat, dialogs)
       while (p && p !== document.body) { const s = getComputedStyle(p); if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight) {
         const pr = p.getBoundingClientRect(); if (r.bottom > pr.bottom - 8 || r.top < pr.top + 8) e.scrollIntoView({ block: 'nearest' }); break; } p = p.parentElement; } }).catch(() => {});
     let b = await loc.boundingBox().catch(() => null);
-    if (!b || b.y < 70 || b.y + b.height > H - 120) { await loc.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => {}); await wait(600); b = await loc.boundingBox(); } await page.mouse.move(b.x + b.width * dx, b.y + b.height * dy, { steps }); await wait(150);
+    if (!b || b.y < 70 || b.y + b.height > H - 120) { await loc.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => {}); await wait(450); b = await loc.boundingBox(); } await page.mouse.move(b.x + b.width * dx, b.y + b.height * dy, { steps }); await wait(80);
   };
-  const click = async (loc, dx, dy) => { await moveTo(loc, dx, dy); await page.mouse.down(); await wait(90); await page.mouse.up(); await wait(350); };
+  const click = async (loc, dx, dy) => { await moveTo(loc, dx, dy); await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(250); };
   // choose in a <select> without opening the native list (it would stay drawn in the video): move, click mark, set
   const pick = async (loc, option) => { await moveTo(loc); const b = await loc.boundingBox();
     await page.evaluate(([x, y]) => { const r = document.createElement('div'); r.className = '__ring'; r.style.left = x + 'px'; r.style.top = y + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 700); }, [b.x + b.width / 2, b.y + b.height / 2]);
-    await wait(250); await loc.selectOption(option); await wait(350); };
-  const type = async (loc, text, delay = 32) => { await click(loc); for (const ch of text) { if (ch === '\n') await page.keyboard.press('Enter'); else await page.keyboard.type(ch); await wait(delay); } };
+    await wait(150); await loc.selectOption(option); await wait(250); };
+  const type = async (loc, text, delay = 24) => { await click(loc); for (const ch of text) { if (ch === '\n') await page.keyboard.press('Enter'); else await page.keyboard.type(ch); await wait(delay); } };
   const hl = async (loc, pad = 6) => { const b = loc ? await loc.boundingBox().catch(() => null) : null;
     await page.evaluate(([b, pad]) => { const s = document.getElementById('__hl'); if (!s) return; if (!b) { s.style.opacity = '0'; return; }
       Object.assign(s.style, { left: (b.x - pad) + 'px', top: (b.y - pad) + 'px', width: (b.width + 2 * pad) + 'px', height: (b.height + 2 * pad) + 'px', opacity: '1' }); }, [b, pad]); };
