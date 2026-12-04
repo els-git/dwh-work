@@ -1563,7 +1563,7 @@ const resources = {
         "tr0106": "New password",
         "tr0101": "Confirm new password",
         "tr0099": "Changing password...",
-        "tr0114": "Вернуться на главный экран",
+        "tr0114": "Back to the main screen",
         "tr0111": "Signed in as",
         "tr0102": "DWH / Confirmation"
       }
