@@ -76,7 +76,7 @@ async function record(browser, scene) {
   const pick = async (loc, option) => { await moveTo(loc); const b = await loc.boundingBox();
     await page.evaluate(([x, y]) => { const r = document.createElement('div'); r.className = '__ring'; r.style.left = x + 'px'; r.style.top = y + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 700); }, [b.x + b.width / 2, b.y + b.height / 2]);
     await wait(250); await loc.selectOption(option); await wait(350); };
-  const type = async (loc, text, delay = 45) => { await click(loc); for (const ch of text) { if (ch === '\n') await page.keyboard.press('Enter'); else await page.keyboard.type(ch); await wait(delay); } };
+  const type = async (loc, text, delay = 32) => { await click(loc); for (const ch of text) { if (ch === '\n') await page.keyboard.press('Enter'); else await page.keyboard.type(ch); await wait(delay); } };
   const hl = async (loc, pad = 6) => { const b = loc ? await loc.boundingBox().catch(() => null) : null;
     await page.evaluate(([b, pad]) => { const s = document.getElementById('__hl'); if (!s) return; if (!b) { s.style.opacity = '0'; return; }
       Object.assign(s.style, { left: (b.x - pad) + 'px', top: (b.y - pad) + 'px', width: (b.width + 2 * pad) + 'px', height: (b.height + 2 * pad) + 'px', opacity: '1' }); }, [b, pad]); };
@@ -97,7 +97,9 @@ async function record(browser, scene) {
     const fn = scene.lines[i]; if (fn) await fn({ page, wait, click, pick, type, hl, nav, tab, btn, field, moveTo, D });
     if (PROBE) { await page.screenshot({ path: `${OUT}/${scene.id}_${i + 1}.png` }); }
   }
-  const end = begin + times[lines.length]; const now = (Date.now() - t0) / 1000;
+  // the last line is heard from its real start: keep recording for its whole length
+  const lastLen = times[lines.length] - times[lines.length - 1];
+  const end = Math.max(begin + times[lines.length], marks[marks.length - 1] + lastLen + 0.3); const now = (Date.now() - t0) / 1000;
   if (now < end) await wait((end - now) * 1000); else if (now - end > 0.3) console.log(`  ${scene.id} end: late by ${(now - end).toFixed(1)} s`);
   const video = page.video(); await ctx.close();
   if (video) fs.renameSync(await video.path(), `${OUT}/${scene.id}.webm`);

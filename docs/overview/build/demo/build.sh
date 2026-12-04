@@ -3,16 +3,15 @@
 #   1. python3 voice_timings.py <voice dir>        start of every narration line -> timings.json
 #   2. node cards.cjs <out dir>; node run.cjs <out dir>   cards and scenes, actions at the start of their lines
 #   3. ./build.sh <out dir> <voice dir> [music.mp3]   -> <out dir>/DWH_demo_en.mp4
-# A scene runs from the start of its first line to 0.8 s after the end of its speech; scenes are joined with a short
-# fade through black. Music (optional) is quiet and is ducked further under the voice.
+# Every line of the voice is placed where its action really started (place_voice.py), so a slow action makes the
+# narrator pause instead of running ahead; scenes are joined with a short fade through black. Music (optional) is quiet and is ducked further under the voice.
 set -e
 OUT=$1; VOICE=$2; MUSIC=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
 LIST="$OUT/segments.txt"; : > "$LIST"
 for S in S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S12; do
-  A=$(ls "$VOICE/$S".* | head -1)
-  END=$(python3 -c "import json;t=json.load(open('$HERE/timings.json'))['$S'];print(t[-1])")
-  LEN=$(python3 -c "print(round($END + 0.8, 2))")
+  A0=$(ls "$VOICE/$S".* | head -1)
+  LEN=$(python3 "$HERE/place_voice.py" "$S" "$A0" "$OUT"); A="$OUT/voice_$S.wav"
   if [ -f "$OUT/$S.png" ]; then
     ffmpeg -y -loglevel error -loop 1 -framerate 30 -t "$LEN" -i "$OUT/$S.png" -i "$A" \
       -filter_complex "[0:v]scale=1920:1080,zoompan=z='1+0.0004*on':d=1:s=1920x1080:fps=30,fade=t=in:d=0.4,fade=t=out:st=$(python3 -c "print($LEN-0.4)"):d=0.4[v];[1:a]apad,atrim=0:$LEN,aformat=sample_rates=48000:channel_layouts=stereo[a]" \
