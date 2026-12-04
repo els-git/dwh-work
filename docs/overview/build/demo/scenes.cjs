@@ -251,14 +251,17 @@ const SCENES = [
       const ax = c2.locator('label', { hasText: 'Axis' }).locator('select'); await pick(ax.first(), 'contract_date'); await wait(300);
       if (await ax.count() > 1) await pick(ax.nth(1), 'MONTH');
       await pick(c2.locator('label', { hasText: 'Value' }).locator('select').first(), { label: 'Count' }); await wait(300);
-      await click(dlg.getByRole('button', { name: 'Side by side' })); await wait(1020); },
+      await click(c2.getByText('Link to a click on panel 1')); await wait(300); await click(dlg.getByRole('button', { name: 'Side by side' })); await wait(1020); },
     async ({ page, click, hl, wait, pick }) => { const dlg = page.locator('.report-chart-dialog');
       await hl(dlg.locator('.report-chart-card').nth(0).locator('canvas')); await wait(1870); await hl(null);
       await click(dlg.getByRole('button', { name: 'Save', exact: true })); await wait(1530);
       await hl(page.locator('.report-chart-panels')); await wait(2400); await hl(null); },
     async ({ page, click, hl, wait, pick }) => { const p1 = page.locator('.report-chart-panel').first();
       await click(p1.getByRole('button', { name: 'Values', exact: true })); await wait(1275);
-      const p2 = page.locator('.report-chart-panel').nth(1); await click(p2.getByRole('button', { name: 'Values', exact: true })); await wait(2400);
+      const p2 = page.locator('.report-chart-panel').nth(1); await click(p2.getByRole('button', { name: 'Values', exact: true })); await wait(1200);
+      const cv = p1.locator('canvas'); const b = await cv.boundingBox(); await page.mouse.move(b.x + b.width * 0.72, b.y + b.height * 0.78, { steps: 16 }); await wait(300);
+      await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(2200); if (process.argv.includes('--probe')) await page.screenshot({ path: process.argv[2] + '/S08_click.png' });
+      const chip = p2.locator('.report-chart-chip'); if (await chip.count()) { await hl(chip); await wait(1200); await hl(null); await click(chip); await wait(900); }
       await hl(p1.getByRole('button', { name: 'PNG' })); await wait(2400); await hl(null);
       await page.screenshot({ path: process.argv[2] + '/S08_end.png' }); },
   ] },
