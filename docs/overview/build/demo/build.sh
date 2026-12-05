@@ -8,7 +8,7 @@
 set -e
 OUT=$1; VOICE=$2; MUSIC=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
-LIST="$OUT/segments.txt"; : > "$LIST"
+LIST="$OUT/segments.txt"; : > "$LIST"; : > "$OUT/lengths.txt"
 for S in S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S12; do
   A0=$(ls "$VOICE/$S".* | head -1)
   LEN=$(python3 "$HERE/place_voice.py" "$S" "$A0" "$OUT"); A="$OUT/voice_$S.wav"
@@ -22,7 +22,7 @@ for S in S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S12; do
       -filter_complex "[0:v]fps=30,scale=1920:1080:flags=lanczos,fade=t=in:d=0.3,fade=t=out:st=$(python3 -c "print($LEN-0.3)"):d=0.3[v];[1:a]apad,atrim=0:$LEN,aformat=sample_rates=48000:channel_layouts=stereo[a]" \
       -map "[v]" -map "[a]" -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k "$OUT/seg_$S.mp4"
   fi
-  echo "file 'seg_$S.mp4'" >> "$LIST"; echo "$S $LEN s"
+  echo "file 'seg_$S.mp4'" >> "$LIST"; echo "$S $LEN s"; echo "$S $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/seg_$S.mp4")" >> "$OUT/lengths.txt"
 done
 ffmpeg -y -loglevel error -f concat -safe 0 -i "$LIST" -c copy "$OUT/demo_voice.mp4"
 if [ -n "$MUSIC" ]; then
@@ -34,3 +34,4 @@ else
   ffmpeg -y -loglevel error -i "$OUT/demo_voice.mp4" -af loudnorm=I=-16:TP=-1.5 -c:v copy -c:a aac -b:a 192k -movflags +faststart "$OUT/DWH_demo_en.mp4"
 fi
 ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/DWH_demo_en.mp4"
+python3 "$HERE/check_overlap.py" "$OUT"   # no two lines of the narration at the same time

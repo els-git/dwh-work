@@ -91,7 +91,8 @@ async function record(browser, scene) {
   const lines = SC.TEXT[scene.id]; const times = TIMINGS[scene.id] || estimate(lines);
   const begin = (Date.now() - t0) / 1000; const marks = [];
   for (let i = 0; i < lines.length; i++) {
-    const due = begin + times[i]; const now = (Date.now() - t0) / 1000;
+    // a line starts at its time in the voice, but never before the previous line has been heard to the end
+    const due = Math.max(begin + times[i], i ? marks[i - 1] + (times[i] - times[i - 1]) : 0); const now = (Date.now() - t0) / 1000;
     if (now < due) await wait((due - now) * 1000); else if (now - due > 0.3) console.log(`  ${scene.id} line ${i + 1}: late by ${(now - due).toFixed(1)} s`);
     marks.push(+((Date.now() - t0) / 1000).toFixed(2));
     const fn = scene.lines[i]; if (fn) await fn({ page, wait, click, pick, type, hl, nav, tab, btn, field, moveTo, D });

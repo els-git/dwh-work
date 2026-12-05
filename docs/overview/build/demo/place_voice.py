@@ -14,6 +14,8 @@ def main(scene: str, voice: str, out: str) -> None:
     t = json.loads((HERE / 'timings.json').read_text(encoding='utf-8'))[scene]
     meta = json.loads((Path(out) / 'scenes.json').read_text(encoding='utf-8')).get(scene)
     starts = [m - meta['begin'] for m in meta['marks']] if meta else [t[i] for i in range(len(t) - 1)]
+    for i in range(1, len(starts)):   # lines never overlap: the next one waits for the end of the previous one
+        starts[i] = max(starts[i], starts[i - 1] + (t[i] - t[i - 1]))
     parts, labels = [], []
     for i in range(len(t) - 1):
         a, b = t[i], t[i + 1] if i + 2 < len(t) else t[-1]
