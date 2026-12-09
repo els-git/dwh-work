@@ -361,6 +361,40 @@ python "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\pentest\dwh_pentest.py" --
 
 Пакет 041 (`dwh_sql_package.py --package 041 --stage e1|e2`) создаёт хранение лицензии и предел пользователей; с его применения считается ознакомительный период 30 дней. Лицензию устанавливает администратор в интерфейсе: «Администрирование» → «Лицензия» → «Установить файл лицензии». Отпечаток сервера (там же) — SHA-256 от `/etc/machine-id`; при переносе на другой сервер или клонировании с новым `machine-id` нужна новая лицензия. Открытый ключ поставщика — в выпуске (`backend/src/dwh_api/license_public_key.pem`); закрытый ключ хранится только у поставщика, лицензию выпускает `tools/license/make_license.ps1 issue` на его ПК. Этап лицензии диспетчер пишет в журнал службы: `sudo journalctl -u dwh-dispatcher | grep "LICENSE STAGE"`.
 
+## 4q. Проверка входа в базу Oracle (разовая, I10 отложена)
+
+DWH пока не подключается к Oracle; `tools/server/dwh_oracle_check.py` только проверяет, что сервер входит в базу учётной записью и читает. Драйвер `python-oracledb` (режим thin, без Oracle Client) ставится в отдельную папку `/srv/dwh/incoming/oracle_check`, окружение `/opt/dwh/current` не меняется. Шаги: TCP, драйвер, вход (логин и пароль вводятся по запросу, пароль не показывается и не сохраняется), транзакция только чтения с `SELECT 1 FROM dual` и версией, права сессии (права на изменение — `WARN`), список схем с числом таблиц и представлений (без данных). Итог — `ORACLE_CHECK_RESULT`. В базе Oracle и на сервере DWH ничего не меняется.
+
+На ПК (после `git pull`) — скачать драйвер и скопировать его вместе с инструментом на сервер:
+
+```powershell
+python -m pip download -r "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\server\oracle_check_requirements.txt" --only-binary=:all: --platform manylinux2014_x86_64 --python-version 3.13 --no-deps -d "C:\Users\elshad.asgarov\Desktop\DWH\dwh\runtime\oracle_check"
+```
+
+```powershell
+scp -r "C:\Users\elshad.asgarov\Desktop\DWH\dwh\runtime\oracle_check" elshad@10.1.57.2:/srv/dwh/incoming/
+```
+
+```powershell
+scp "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\server\dwh_oracle_check.py" elshad@10.1.57.2:/srv/dwh/incoming/oracle_check/
+```
+
+На сервере — установка в отдельную папку, проверка, удаление:
+
+```bash
+sudo /opt/dwh/current/venv/bin/python -m pip install --no-index --no-deps --disable-pip-version-check --target /srv/dwh/incoming/oracle_check/lib /srv/dwh/incoming/oracle_check/*.whl
+```
+
+```bash
+sudo /opt/dwh/current/venv/bin/python /srv/dwh/incoming/oracle_check/dwh_oracle_check.py --host <адрес> --port 1521 --service <SERVICE_NAME>
+```
+
+```bash
+sudo rm -rf /srv/dwh/incoming/oracle_check
+```
+
+Вместо `--service` можно `--sid`. Частые ошибки инструмент расшифровывает: `ORA-01017` — логин или пароль, `DPY-6001`/`ORA-12514` — неверное имя сервиса, `DPY-3001` — база требует шифрования Oracle (Native Network Encryption), которое режим thin не поддерживает, `DPY-3010` — версия базы старше 12.1.
+
 ## 5. Проверки и задачи
 
 - Сеть (шаг 5), только чтение:
