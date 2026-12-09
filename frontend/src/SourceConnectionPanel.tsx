@@ -45,6 +45,20 @@ const fieldsByKind: Record<SourceConnectionKind, string[]> = {
 }
 
 
+// I10: an Oracle database is addressed by SID or service name (one of them); no SSL mode.
+const ORACLE_DATABASE_FIELDS = ['host', 'port', 'sid', 'service_name', 'username']
+
+
+function settingsFields(
+  kind: SourceConnectionKind,
+  isOracle: boolean,
+): string[] {
+  return kind === 'DATABASE' && isOracle
+    ? ORACLE_DATABASE_FIELDS
+    : fieldsByKind[kind]
+}
+
+
 // PostgreSQL sslmode values; empty means the driver default.
 const SSL_MODES = ['', 'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full']
 
@@ -72,9 +86,13 @@ function SourceConnectionPanel({
   const isFileSource =
     system.source_type.trim().toUpperCase() === 'FILE'
 
-  // Connection test, object list and snapshot exist for PostgreSQL only (I04).
-  const isPostgresSource =
-    system.source_type.trim().toUpperCase() === 'POSTGRESQL'
+  const isOracleSource =
+    system.source_type.trim().toUpperCase() === 'ORACLE'
+
+  // Connection test, object list and snapshot: PostgreSQL (I04) and Oracle (I10).
+  const isConnectorSource =
+    isOracleSource
+    || system.source_type.trim().toUpperCase() === 'POSTGRESQL'
 
   const [
     connection,
@@ -130,6 +148,16 @@ function SourceConnectionPanel({
     setObjectFilter,
   ] = useState('')
 
+  const [
+    objectSchema,
+    setObjectSchema,
+  ] = useState('')
+
+  const [
+    objectSearch,
+    setObjectSearch,
+  ] = useState('')
+
   // Responses for a previously selected system or an older refresh are ignored.
   const requestSequence = useRef(0)
 
@@ -141,7 +169,7 @@ function SourceConnectionPanel({
         setKind(value.source_kind)
         setFields(
           Object.fromEntries(
-            fieldsByKind[value.source_kind].map(
+            settingsFields(value.source_kind, isOracleSource).map(
               name => [
                 name,
                 textValue(value.connection_config[name]),
@@ -151,7 +179,7 @@ function SourceConnectionPanel({
         )
       }
     },
-    [],
+    [isOracleSource],
   )
 
   useEffect(
@@ -243,7 +271,7 @@ function SourceConnectionPanel({
   function buildConfig(): Record<string, unknown> {
     const config: Record<string, unknown> = {}
 
-    for (const name of fieldsByKind[kind]) {
+    for (const name of settingsFields(kind, isOracleSource)) {
       const value = (fields[name] ?? '').trim()
 
       if (value === '') {
@@ -342,7 +370,10 @@ function SourceConnectionPanel({
     await run(
       async () => {
         setSourceObjects(
-          await listSourceObjects(system.source_system_id),
+          await listSourceObjects(
+            system.source_system_id,
+            { schema: objectSchema, search: objectSearch },
+          ),
         )
       },
       t('sourceConnection.objectsLoaded'),
@@ -404,8 +435,8 @@ function SourceConnectionPanel({
   // (new connection: when at least one field is filled).
   const settingsChanged =
     connection === null
-      ? fieldsByKind[kind].some(name => (fields[name] ?? '').trim() !== '')
-      : fieldsByKind[kind].some(
+      ? settingsFields(kind, isOracleSource).some(name => (fields[name] ?? '').trim() !== '')
+      : settingsFields(kind, isOracleSource).some(
           name =>
             (fields[name] ?? '').trim()
             !== textValue(connection.connection_config[name]),
@@ -461,7 +492,7 @@ function SourceConnectionPanel({
                 </p>
 
                 {
-                  connection !== null && isPostgresSource && (
+                  connection !== null && isConnectorSource && (
                     <p>
                       {t('sourceConnection.lastTest')}
                       {' '}
@@ -518,7 +549,13 @@ function SourceConnectionPanel({
                   </label>
 
                   {
-                    fieldsByKind[kind].map(
+                    isOracleSource && kind === 'DATABASE' && (
+                      <p className="wide">{t('sourceConnection.oracleNote')}</p>
+                    )
+                  }
+
+                  {
+                    settingsFields(kind, isOracleSource).map(
                       name => (
                         <label key={name}>
                           <span>{t(`sourceConnection.field.${name}`)}</span>
@@ -556,6 +593,7 @@ function SourceConnectionPanel({
                                 <input
                                   value={fields[name] ?? ''}
                                   inputMode={name === 'port' ? 'numeric' : undefined}
+                                  placeholder={name === 'port' && isOracleSource ? '1521' : undefined}
                                   onChange={
                                     event =>
                                       setFields(
@@ -662,7 +700,30 @@ function SourceConnectionPanel({
                   )
                 }
                 {
-                  connection !== null && isPostgresSource && credentialState === 'ACTIVE' && (
+                  connection !== null && isConnectorSource && credentialState === 'ACTIVE' && (
+                    <div className="admin-integrations-form">
+                      <label>
+                        <span>{t('sourceConnection.objectsSchema')}</span>
+                        <input
+                          value={objectSchema}
+                          maxLength={128}
+                          onChange={event => setObjectSchema(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        <span>{t('sourceConnection.objectsSearch')}</span>
+                        <input
+                          value={objectSearch}
+                          maxLength={128}
+                          onChange={event => setObjectSearch(event.target.value)}
+                        />
+                      </label>
+                      <p className="wide">{t('sourceConnection.objectsSearchHint')}</p>
+                    </div>
+                  )
+                }
+                {
+                  connection !== null && isConnectorSource && credentialState === 'ACTIVE' && (
                     <div className="admin-integrations-form-actions wide">
                       <button
                         type="button"

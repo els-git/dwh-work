@@ -18,7 +18,7 @@ from uuid import uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
-from fastapi import APIRouter, Body, HTTPException, Path as PathParam, Request
+from fastapi import APIRouter, Body, HTTPException, Path as PathParam, Query, Request
 from pydantic import BaseModel, Field
 
 from dwh_api.config import get_api_config
@@ -32,6 +32,7 @@ from dwh_api.integration_admin import (
 from dwh_api.secret_file_store import EncryptedFileSecretStore, SecretFileStoreError
 from dwh_api.connector_contract import ConnectorError, SecretValue
 from dwh_api.postgres_connector import ADAPTER as POSTGRES_ADAPTER, DISCOVER_LIMIT, PostgresConnectorError
+from dwh_api.oracle_connector import ADAPTER as ORACLE_ADAPTER, OracleConnectorError, database_label as oracle_database
 from dwh_api.secret_keyring import KeyringUnavailable, load_active_key, load_key
 from dwh_api.object_config_admin import drift_after_snapshot
 
@@ -44,6 +45,9 @@ router = APIRouter(
 config = get_api_config()
 
 SECRET_DIRECTORY_ENV = "DWH_SECRET_STORE_DIR"
+# I10: adapter of a DATABASE source by meta.source_system.source_type
+DATABASE_ADAPTERS = {"POSTGRESQL": POSTGRES_ADAPTER, "ORACLE": ORACLE_ADAPTER}
+CONNECTOR_ERRORS = (PostgresConnectorError, OracleConnectorError)
 CREDENTIAL_MAX_LENGTH = 4096
 
 
@@ -416,8 +420,8 @@ def _secret_directory() -> Path:
 
 
 def read_source_credential(conn, token_hash: str, request_id: str, source_system_id: int,
-                           key_loader=load_key) -> tuple[dict, int, SecretValue]:
-    """Settings, row_version and the decrypted credential of a PostgreSQL source.
+                           key_loader=load_key) -> tuple[dict, int, SecretValue, str]:
+    """Settings, row_version, the decrypted credential and the source type of a PostgreSQL or Oracle source.
 
     The session is checked by the database first; the credential READ is
     journaled in secret_store (ATTEMPT before decrypting, OUTCOME after).
@@ -429,8 +433,9 @@ def read_source_credential(conn, token_hash: str, request_id: str, source_system
     connection = rows[0]
     source = _execute(conn, request_id,
                       "SELECT source_type FROM meta.source_system WHERE source_system_id = %s", (source_system_id,))
-    if not source or str(source[0]["source_type"]).strip().upper() != "POSTGRESQL" or connection["source_kind"] != "DATABASE":
-        raise HTTPException(status_code=422, detail="Connection test is available for PostgreSQL sources")
+    source_type = str(source[0]["source_type"]).strip().upper() if source else ""
+    if source_type not in DATABASE_ADAPTERS or connection["source_kind"] != "DATABASE":
+        raise HTTPException(status_code=422, detail="Connection test is available for PostgreSQL and Oracle sources")
     directory = _secret_directory()
     (read,) = _execute(conn, request_id,
                        "SELECT * FROM app.integration_source_secret_read_begin(%s, %s)", (token_hash, source_system_id))
@@ -443,12 +448,14 @@ def read_source_credential(conn, token_hash: str, request_id: str, source_system
         raise HTTPException(status_code=503, detail="Credential could not be read on the server") from None
     _execute(conn, request_id, "SELECT app.integration_source_secret_read_finish(%s, %s, %s, true) AS ok",
              (token_hash, source_system_id, read["operation_id"]))
-    return connection["connection_config"] or {}, read["row_version"], credential
+    return connection["connection_config"] or {}, read["row_version"], credential, source_type
 
 
 def test_source_connection(conn, token_hash: str, request_id: str, source_system_id: int,
-                           adapter=POSTGRES_ADAPTER, key_loader=load_key) -> ConnectionTestResponse:
-    config_, row_version, credential = read_source_credential(conn, token_hash, request_id, source_system_id, key_loader)
+                           adapter=None, key_loader=load_key) -> ConnectionTestResponse:
+    config_, row_version, credential, source_type = read_source_credential(conn, token_hash, request_id,
+                                                                           source_system_id, key_loader)
+    adapter = adapter or DATABASE_ADAPTERS[source_type]
     result = adapter.test_connection(config_, credential)
     del credential
     (row,) = _execute(conn, request_id,
@@ -459,11 +466,16 @@ def test_source_connection(conn, token_hash: str, request_id: str, source_system
 
 
 def list_source_objects(conn, token_hash: str, request_id: str, source_system_id: int,
-                        adapter=POSTGRES_ADAPTER, key_loader=load_key) -> SourceObjectsResponse:
-    config_, _, credential = read_source_credential(conn, token_hash, request_id, source_system_id, key_loader)
+                        adapter=None, key_loader=load_key, schema: str | None = None,
+                        search: str | None = None) -> SourceObjectsResponse:
+    config_, _, credential, source_type = read_source_credential(conn, token_hash, request_id, source_system_id,
+                                                                 key_loader)
+    adapter = adapter or DATABASE_ADAPTERS[source_type]
+    # I10 (R5): schema and part of the name are filtered on the source server
+    filters = {k: v.strip() for k, v in (("schema", schema), ("search", search)) if v and v.strip()}
     try:
-        found = adapter.discover(config_, credential, limit=DISCOVER_LIMIT + 1)
-    except PostgresConnectorError as exc:
+        found = adapter.discover(config_, credential, limit=DISCOVER_LIMIT + 1, **filters)
+    except CONNECTOR_ERRORS as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     finally:
         del credential
@@ -475,8 +487,10 @@ def list_source_objects(conn, token_hash: str, request_id: str, source_system_id
 
 
 def capture_source_snapshot(conn, token_hash: str, request_id: str, source_system_id: int,
-                            adapter=POSTGRES_ADAPTER, key_loader=load_key) -> SnapshotResponse:
-    config_, _, credential = read_source_credential(conn, token_hash, request_id, source_system_id, key_loader)
+                            adapter=None, key_loader=load_key) -> SnapshotResponse:
+    config_, _, credential, source_type = read_source_credential(conn, token_hash, request_id, source_system_id,
+                                                                 key_loader)
+    adapter = adapter or DATABASE_ADAPTERS[source_type]
     registered = _execute(conn, request_id,
                           "SELECT source_object_id, source_schema, source_object FROM meta.source_object"
                           " WHERE source_system_id = %s AND is_active ORDER BY source_object_id", (source_system_id,))
@@ -486,7 +500,7 @@ def capture_source_snapshot(conn, token_hash: str, request_id: str, source_syste
     try:
         version, found = adapter.describe(config_, credential,
                                           [(r["source_schema"], r["source_object"]) for r in registered])
-    except PostgresConnectorError as exc:
+    except CONNECTOR_ERRORS as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     finally:
         del credential
@@ -500,7 +514,9 @@ def capture_source_snapshot(conn, token_hash: str, request_id: str, source_syste
     ]
     (row,) = _execute(conn, request_id,
                       "SELECT * FROM app.integration_source_metadata_capture(%s, %s, %s, %s, %s::jsonb)",
-                      (token_hash, source_system_id, config_.get("database"), version, Jsonb(payload)))
+                      (token_hash, source_system_id,
+                       oracle_database(config_) if source_type == "ORACLE" else config_.get("database"),
+                       version, Jsonb(payload)))
     try:
         drifted: int | None = drift_after_snapshot(conn, token_hash, request_id, source_system_id)
     except HTTPException:
@@ -530,10 +546,12 @@ def post_source_connection_test(
 def get_source_objects(
     request: Request,
     source_system_id: int = PathParam(ge=1),
+    schema: str | None = Query(default=None, max_length=128),
+    search: str | None = Query(default=None, max_length=128),
 ) -> SourceObjectsResponse:
     token_hash = _session_token_hash(request)
     with closing(connect_control(config)) as conn:
-        return list_source_objects(conn, token_hash, str(uuid4()), source_system_id)
+        return list_source_objects(conn, token_hash, str(uuid4()), source_system_id, schema=schema, search=search)
 
 
 @router.post(

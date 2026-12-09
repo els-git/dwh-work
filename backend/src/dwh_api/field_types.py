@@ -1,7 +1,7 @@
 """Normalized field types and type compatibility (I05-01, decision M6).
 
 Every source/target column type is reduced to a small vocabulary shared by all
-connectors (PostgreSQL now; Oracle, JSON and XML later map into the same names):
+connectors (PostgreSQL, Oracle — normalize_oracle, JSON and XML map into the same names):
 
   TEXT, TEXT(n), INTEGER, BIGINT, NUMERIC, NUMERIC(p,s), FLOAT, BOOLEAN,
   DATE, TIME, TIMESTAMP, TIMESTAMPTZ, UUID, JSON, BYTES, OTHER
@@ -66,6 +66,50 @@ def normalize_postgres(formatted_type: str) -> str:
         return {("timestamp", "without"): "TIMESTAMP", ("timestamp", "with"): "TIMESTAMPTZ"}.get(
             (m.group(1), m.group(2)), "TIME")
     return "OTHER"
+
+
+_ORACLE_SIMPLE = {
+    "DATE": "TIMESTAMP", "CLOB": "TEXT", "NCLOB": "TEXT", "LONG": "TEXT", "BLOB": "BYTES", "LONG RAW": "BYTES",
+    "BINARY_FLOAT": "FLOAT", "BINARY_DOUBLE": "FLOAT", "NUMBER": "NUMERIC", "INTEGER": "NUMERIC(38,0)",
+}
+
+
+def normalize_oracle(formatted_type: str) -> str:
+    """I10 (R4): normalized name of an Oracle column type as written by oracle_connector.formatted_type()
+    (``NUMBER(10,0)``, ``VARCHAR2(100 CHAR)``, ``TIMESTAMP(6) WITH TIME ZONE`` ...)."""
+    t = re.sub(r"\s+", " ", (formatted_type or "").strip().upper())
+    if t in _ORACLE_SIMPLE:
+        return _ORACLE_SIMPLE[t]
+    m = re.fullmatch(r"NUMBER\((\d+|\*)(?:,(-?\d+))?\)", t)
+    if m:
+        precision = 38 if m.group(1) == "*" else int(m.group(1))
+        scale = int(m.group(2) or 0)
+        if scale < 0 or precision > 1000 or scale > precision:
+            return "NUMERIC"
+        if scale == 0 and precision <= 9:
+            return "INTEGER"
+        if scale == 0 and precision <= 18:
+            return "BIGINT"
+        return f"NUMERIC({precision},{scale})"
+    if re.fullmatch(r"FLOAT(\(\d+\))?", t):
+        return "FLOAT"
+    m = re.fullmatch(r"(N?VARCHAR2|VARCHAR|N?CHAR)\((\d+)(?: (?:CHAR|BYTE))?\)", t)
+    if m:
+        return f"TEXT({m.group(2)})"
+    if re.fullmatch(r"TIMESTAMP(\(\d\))? WITH (LOCAL )?TIME ZONE", t):
+        return "TIMESTAMPTZ"
+    if re.fullmatch(r"TIMESTAMP(\(\d\))?", t):
+        return "TIMESTAMP"
+    if re.fullmatch(r"RAW\(\d+\)", t):
+        return "BYTES"
+    return "OTHER"
+
+
+def normalize(source_type: str | None, formatted_type: str) -> str:
+    """Normalized type of a snapshot column by the technology of its source (I10)."""
+    if (source_type or "").strip().upper() == "ORACLE":
+        return normalize_oracle(formatted_type)
+    return normalize_postgres(formatted_type)
 
 
 def postgres_type(type_name: str) -> str:

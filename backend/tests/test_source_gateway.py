@@ -244,6 +244,7 @@ ALLOWED_DIRECT = {
     "backend/src/dwh_api/sql_mart.py": "DWH database as dwh_dm_sql_ro (I23: query of a SQL mart, reads ods only)",
     "backend/src/dwh_api/directory_login.py": "domain controller (I20: LDAP StartTLS / LDAPS, login check), not a data source",
     "backend/src/dwh_api/postgres_connector.py": "passes psycopg.connect to the gateway as connect_fn",
+    "backend/src/dwh_api/oracle_gateway.py": "I10: the Oracle gateway itself (read-only transactions, checked statements)",
     "etl/src/dwh/db.py": "connect(): DWH database (the CRM connection of the old contour was removed in I18)",
     "backend/src/dwh_api/ai_llm.py": "local model service of the AI assistant; LlmSettings refuses hosts other than 127.0.0.1",
     "backend/src/dwh_api/http_gateway.py": "I11: the HTTP gateway itself (GET only, allowed hosts) - API sources go through it",
@@ -272,6 +273,9 @@ class WatchdogTest(unittest.TestCase):
         texts = dict(self.sources())
         self.assertIn("source_gateway.connect(", texts["backend/src/dwh_api/postgres_connector.py"])
         self.assertIn("source_gateway.connect(", texts["etl/src/run_object.py"])
+        # I10: Oracle sources only through the Oracle gateway
+        self.assertIn("oracle_gateway.connect(", texts["backend/src/dwh_api/oracle_connector.py"])
+        self.assertIn("oracle_gateway.connect(", texts["etl/src/run_object.py"])
 
 
 if __name__ == "__main__":

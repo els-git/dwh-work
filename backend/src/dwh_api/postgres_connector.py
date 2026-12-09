@@ -129,6 +129,8 @@ SELECT n.nspname AS schema, c.relname AS name,
  WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
    AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%%'
    AND NOT c.relispartition
+   AND (%s::text IS NULL OR n.nspname = %s::text)
+   AND (%s::text IS NULL OR c.relname ILIKE %s::text)
  ORDER BY n.nspname, c.relname
  LIMIT %s
 """
@@ -207,11 +209,15 @@ class PostgresAdapter:
             conn.close()
         return ConnectionTestResult(True, MESSAGES["OK"], "OK", f"PostgreSQL {version}"[:200])
 
-    def discover(self, config: Mapping[str, Any], credential: SecretValue | None,
-                 limit: int = DISCOVER_LIMIT) -> list[DiscoveredObject]:
+    def discover(self, config: Mapping[str, Any], credential: SecretValue | None, limit: int = DISCOVER_LIMIT,
+                 schema: str | None = None, search: str | None = None) -> list[DiscoveredObject]:
+        """I10 (R5): optional schema (exact) and part of the name (case-insensitive) are filtered on the server."""
+        schema = (schema or "").strip() or None
+        text = (search or "").strip()[:128]
+        pattern = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" if text else None
         conn = self._open(config, credential)
         try:
-            rows = self._run(conn, OBJECTS_SQL, (int(limit),))
+            rows = self._run(conn, OBJECTS_SQL, (schema, schema, pattern, pattern, int(limit)))
         finally:
             conn.rollback()
             conn.close()

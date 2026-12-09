@@ -606,6 +606,263 @@ def read_source(conn, schema: str, table: str, plan: Plan, row_limit: int | None
                 raise
 
 
+# ------------------------------------------------------------------ Oracle source (I10)
+
+# I10 (R6): key types read by key (keyset); a text key is not: its order on the source depends on NLS_SORT.
+ORACLE_KEYSET_TYPES = ("INTEGER", "BIGINT", "NUMERIC", "TIMESTAMP", "DATE")
+
+
+def is_oracle(source: dict) -> bool:
+    return str(source.get("source_type") or "").strip().upper() == "ORACLE"
+
+
+def oracle_error(exc: BaseException, schema: str, table: str) -> RunError:
+    """A driver error while reading: only its ORA-/DPY- code, never the text (it may quote values)."""
+    found = re.search(r"\b(ORA|DPY)-\d{4,5}\b", str(exc))
+    code = found.group(0) if found else type(exc).__name__
+    if code in ("DPY-4024", "ORA-01013"):
+        return RunError("SOURCE_NO_RESPONSE", f"source: no answer on {schema}.{table} within "
+                        f"{reply_timeout_seconds()} s ({code}); the call was interrupted")
+    if code == "ORA-00942":
+        return RunError("SOURCE_OBJECT_MISSING", f"source: {schema}.{table} does not exist or the account has no "
+                        "SELECT on it (ORA-00942)")
+    if code == "ORA-01555":
+        return RunError("SOURCE_ERROR", f"source: snapshot too old while reading {schema}.{table} (ORA-01555); "
+                        "run again, preferably when the source is less busy")
+    return RunError("SOURCE_ERROR", f"source: reading {schema}.{table} failed ({code})")
+
+
+def oracle_source_connect(connection_config: dict, password: str):
+    """Read-only Oracle session through the Oracle gateway (I10, R3); settings only from the published connection."""
+    from dwh_api import oracle_gateway
+    from dwh_api.oracle_connector import classify_error
+
+    cfg = connection_config or {}
+    try:
+        return oracle_gateway.connect(
+            host=cfg.get("host"), port=int(cfg.get("port") or 1521), user=cfg.get("username"), password=password,
+            sid=(cfg.get("sid") or "").strip() or None, service_name=(cfg.get("service_name") or "").strip() or None,
+            connect_timeout=SOURCE_CONNECT_TIMEOUT, call_timeout_ms=reply_timeout_seconds() * 1000,
+            program="dwh_object_run", plain_values_handler=True)
+    except SourceGatewayError as exc:
+        raise RunError(exc.code, exc.message) from None
+    except ImportError:
+        raise RunError("SOURCE_CONNECT_FAILED", "Oracle driver is not installed on the server") from None
+    except ValueError:
+        raise RunError("CONFIG_INVALID", "Oracle connection needs exactly one of SID and service name") from None
+    except Exception as exc:  # noqa: BLE001 - driver errors become codes, never texts
+        raise RunError("SOURCE_CONNECT_FAILED", f"Source connection failed ({classify_error(exc)})") from None
+
+
+def _oracle_rows(conn, statement: str, params: dict, schema: str, table: str) -> list:
+    try:
+        with conn.cursor() as cur:
+            cur.execute(statement, params)
+            return cur.fetchall()
+    except SourceGatewayError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise oracle_error(exc, schema, table) from None
+    finally:
+        try:
+            conn.rollback()
+        except Exception:  # noqa: BLE001 - a broken connection fails the next statement anyway
+            pass
+
+
+def oracle_columns(conn, schema: str, table: str) -> dict[str, str]:
+    """Normalized types of the columns of an Oracle object (ALL_TAB_COLUMNS, no data)."""
+    from dwh_api.field_types import normalize_oracle
+    from dwh_api.oracle_connector import formatted_type
+
+    rows = _oracle_rows(conn, "SELECT column_name, data_type, data_length, data_precision, data_scale, char_length, "
+                        "char_used FROM all_tab_columns WHERE owner = :owner AND table_name = :name ORDER BY column_id",
+                        {"owner": schema, "name": table}, schema, table)
+    names = ("column_name", "data_type", "data_length", "data_precision", "data_scale", "char_length", "char_used")
+    return {r[0]: normalize_oracle(formatted_type(dict(zip(names, r)))) for r in rows}
+
+
+def oracle_size(conn, schema: str, table: str) -> tuple[int | None, int | None]:
+    """(rows, bytes) from the optimizer statistics of ALL_TABLES (R7); None when unknown (a view, no statistics)."""
+    rows = _oracle_rows(conn, "SELECT num_rows, avg_row_len FROM all_tables WHERE owner = :owner AND table_name = :name",
+                        {"owner": schema, "name": table}, schema, table)
+    if not rows or rows[0][0] is None:
+        return None, None
+    count = int(rows[0][0])
+    return count, (count * int(rows[0][1]) if rows[0][1] is not None else None)
+
+
+def oracle_check_free_space(size: int | None, log: Callable[[str], None]) -> None:
+    """I21 (B3) for Oracle: rows x average row length x 3 must fit on the disk of the DWH database."""
+    import shutil
+
+    if not size:
+        return
+    path = os.environ.get("DWH_PG_DATA_DIR", "").strip() or "/var/lib/postgresql"
+    try:
+        free = shutil.disk_usage(path).free
+    except OSError:
+        return
+    log(f"STAGE: source size about {size // 2**20} MB (statistics), free on the DWH disk {free // 2**20} MB")
+    if size * 3 > free:
+        raise RunError("DISK_SPACE", f"Source object is about {size // 2**20} MB; loading needs about "
+                       f"{size * 3 // 2**20} MB, the DWH disk has {free // 2**20} MB free")
+
+
+def oracle_key_order(conn, schema: str, table: str, columns: list[str]) -> tuple[list[str], bool] | None:
+    """An enabled primary key or unique constraint on exactly these columns: (columns in constraint order, primary)."""
+    try:
+        rows = _oracle_rows(conn, "SELECT k.constraint_name, k.constraint_type, kc.column_name, kc.position "
+                            "FROM all_constraints k JOIN all_cons_columns kc ON kc.owner = k.owner "
+                            "AND kc.constraint_name = k.constraint_name AND kc.table_name = k.table_name "
+                            "WHERE k.owner = :owner AND k.table_name = :name AND k.constraint_type IN ('P', 'U') "
+                            "AND k.status = 'ENABLED' ORDER BY k.constraint_type, k.constraint_name, kc.position",
+                            {"owner": schema, "name": table}, schema, table)
+    except RunError:
+        return None
+    found: dict[str, tuple[str, list[str]]] = {}
+    for name, kind, column, _ in rows:
+        found.setdefault(name, (kind, []))[1].append(column)
+    for kind, names in sorted(found.values(), key=lambda item: item[0]):
+        if sorted(names) == sorted(columns):
+            return names, kind == "P"
+    return None
+
+
+def oracle_text(value: Any) -> str | None:
+    """A fetched Oracle value as text for staging (dates ISO, numbers without exponent, bytes as bytea hex)."""
+    import datetime
+    import decimal
+
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value
+    if isinstance(value, decimal.Decimal):
+        return format(value, "f")
+    if isinstance(value, float):
+        return repr(value)
+    if isinstance(value, datetime.datetime):
+        return value.isoformat(sep=" ")
+    if isinstance(value, (bytes, bytearray)):
+        return "\\x" + bytes(value).hex()
+    return str(value)
+
+
+def oracle_watermark(plan: Plan, watermark: str | None):
+    """D3 for Oracle: (condition, bind value) — change value >= watermark - overlap, as a bind parameter."""
+    import datetime
+
+    from dwh_api.field_types import parse
+
+    if plan.load_strategy != "INCREMENTAL" or watermark is None:
+        return None
+    f = plan.change_field
+    column = '"' + f["source_column"].replace('"', '""') + '"'
+    kind = parse(f["source_type"])[0]
+    try:
+        if kind in ("INTEGER", "BIGINT"):
+            return f"{column} >= :watermark", int(watermark)
+        value = datetime.datetime.fromisoformat(watermark) - datetime.timedelta(minutes=plan.overlap_minutes)
+    except ValueError:
+        raise RunError("CONFIG_INVALID", "Watermark of the last run is not a value of the change column") from None
+    if kind == "TIMESTAMPTZ":
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=datetime.timezone.utc)
+        value = value.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        return f"SYS_EXTRACT_UTC({column}) >= :watermark", value
+    return f"{column} >= :watermark", value.replace(tzinfo=None)
+
+
+def _quoted(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def oracle_chunks(conn, schema: str, table: str, plan: Plan, watermark: str | None,
+                  log: Callable[[str], None] = lambda message: None, size: int | None = None):
+    """I10 (R6): lists of at most `size` source rows (text values in plan.written order).
+
+    With a primary key or unique constraint on a numeric or date key every chunk is its own query: rows after the
+    last key of the previous chunk (expanded OR conditions with bind values), in key order, FETCH FIRST size ROWS
+    ONLY; otherwise one query is read and cut into chunks. Every query runs in a read-only transaction."""
+    size = size or chunk_rows()
+    increment = oracle_watermark(plan, watermark)
+    select = "SELECT " + ", ".join(
+        f"TO_CHAR(SYS_EXTRACT_UTC({_quoted(f['source_column'])}), 'YYYY-MM-DD HH24:MI:SS.FF6\"+00\"')"
+        if f["source_type"] == "TIMESTAMPTZ" else _quoted(f["source_column"]) for f in plan.written
+    ) + f" FROM {_quoted(schema)}.{_quoted(table)}"
+    base_conditions = [increment[0]] if increment else []
+    base_params = {"watermark": increment[1]} if increment else {}
+    key_source = {f["target_column"]: f for f in plan.written}
+    key_fields = [key_source[k] for k in plan.key]
+    order = None
+    if all(f["source_type"].split("(")[0] in ORACLE_KEYSET_TYPES for f in key_fields):
+        order = oracle_key_order(conn, schema, table, [f["source_column"] for f in key_fields])
+    try:
+        if order is None:
+            log("STAGE: source read with one query (no primary or unique key of a numeric or date type)")
+            statement = select + (" WHERE " + " AND ".join(base_conditions) if base_conditions else "")
+            with conn.cursor() as cur:
+                cur.arraysize = FETCH_SIZE
+                cur.execute(statement, base_params)
+                first = True
+                while True:
+                    rows = cur.fetchmany(size)
+                    if first:
+                        log(f"STAGE: source answered, first chunk {len(rows)} rows")
+                        first = False
+                    if not rows:
+                        return
+                    yield [tuple(oracle_text(v) for v in row) for row in rows]
+                    if len(rows) < size:
+                        return
+            return
+        names, primary = order
+        log(f"STAGE: source read by key ({', '.join(names)}), {size} rows per chunk")
+        position = [next(i for i, f in enumerate(plan.written) if f["source_column"] == n) for n in names]
+        keys = [_quoted(n) for n in names]
+        if not primary:  # a unique constraint admits NULL keys, which reading by key would skip
+            nulls = f"SELECT COUNT(*) FROM {_quoted(schema)}.{_quoted(table)} WHERE (" + " OR ".join(
+                f"{k} IS NULL" for k in keys) + ")" + "".join(f" AND {c}" for c in base_conditions)
+            count = _oracle_rows(conn, nulls, base_params, schema, table)[0][0]
+            if count:
+                raise RunError("KEY_NULL", f"{count} source rows have an empty business key: "
+                               + ", ".join(names) + " (unique constraint of the source allows NULL)")
+        last: list | None = None
+        while True:
+            conditions = list(base_conditions)
+            params = dict(base_params)
+            if last is not None:
+                branches = []
+                for i in range(len(keys)):
+                    parts = [f"{keys[j]} = :k{j}" for j in range(i)] + [f"{keys[i]} > :k{i}"]
+                    branches.append("(" + " AND ".join(parts) + ")")
+                conditions.append("(" + " OR ".join(branches) + ")")
+                params.update({f"k{j}": v for j, v in enumerate(last)})
+            statement = select + (" WHERE " + " AND ".join(conditions) if conditions else "")
+            statement += " ORDER BY " + ", ".join(keys) + f" FETCH FIRST {int(size)} ROWS ONLY"
+            with conn.cursor() as cur:
+                cur.arraysize = min(FETCH_SIZE, size)
+                cur.execute(statement, params)
+                rows = cur.fetchall()
+            conn.rollback()
+            if not rows:
+                return
+            last = [rows[-1][i] for i in position]
+            yield [tuple(oracle_text(v) for v in row) for row in rows]
+            if len(rows) < size:
+                return
+    except (RunError, SourceGatewayError):
+        raise
+    except Exception as exc:  # noqa: BLE001 - driver errors become codes, never texts
+        raise oracle_error(exc, schema, table) from None
+    finally:
+        try:
+            conn.rollback()
+        except Exception:  # noqa: BLE001 - the connection may already be broken by the call timeout
+            pass
+
+
 # ------------------------------------------------------------------ DWH apply
 
 
@@ -1150,7 +1407,7 @@ def run_object(source_object_id: int, *, dwh_connect: Callable[[], Any], read_cr
                source_connect_fn: Callable[[dict, str], Any] = source_connect, row_limit: int = ROW_LIMIT,
                log: Callable[[str], None] = lambda message: None, force_full: bool = False,
                read_object_credential: Callable[[int], str] | None = None, read_api_pages=None,
-               file_root=None) -> RunResult:
+               file_root=None, oracle_connect_fn: Callable[[dict, str], Any] = oracle_source_connect) -> RunResult:
     """force_full (I08, "Full rerun"): read the whole object once even when the version is INCREMENTAL;
     the watermark of the version is not used, the run records the new one as usual."""
     dwh = dwh_connect()
@@ -1243,17 +1500,34 @@ def run_object(source_object_id: int, *, dwh_connect: Callable[[], Any], read_cr
                     reason = str(exc) if type(exc).__name__ == "SourceSecretError" else ""
                     raise RunError("CREDENTIAL_UNAVAILABLE", "Source credential could not be read from SecretStore"
                                    + (f" ({reason})" if reason else "")) from None
-                src = source_connect_fn(source["connection_config"], password)
-                del password
-                log("STAGE: source connected (read-only)")
-                try:
-                    check_structure(plan, source_columns(src, source["source_schema"], source["source_object"]))
-                    estimate = estimated_rows(src, source["source_schema"], source["source_object"])
-                    log(f"STAGE: source structure OK, estimated rows {estimate if estimate is not None else 'unknown'}")
-                    check_free_space(src, source["source_schema"], source["source_object"], log)
-                    apply_chunks(source_chunks(src, source["source_schema"], source["source_object"], plan, where, log))
-                finally:
-                    src.close()
+                if is_oracle(source):
+                    src = oracle_connect_fn(source["connection_config"], password)
+                    del password
+                    log("STAGE: Oracle source connected (read-only transactions)")
+                    schema_, table_ = source["source_schema"], source["source_object"]
+                    try:
+                        check_structure(plan, oracle_columns(src, schema_, table_))
+                        estimate, size = oracle_size(src, schema_, table_)
+                        log("STAGE: source structure OK, estimated rows "
+                            + (str(estimate) if estimate is not None else "unknown"))
+                        oracle_check_free_space(size, log)
+                        apply_chunks(oracle_chunks(src, schema_, table_, plan,
+                                                   result.watermark_from if where is not None else None, log))
+                    finally:
+                        src.close()
+                else:
+                    src = source_connect_fn(source["connection_config"], password)
+                    del password
+                    log("STAGE: source connected (read-only)")
+                    try:
+                        check_structure(plan, source_columns(src, source["source_schema"], source["source_object"]))
+                        estimate = estimated_rows(src, source["source_schema"], source["source_object"])
+                        log(f"STAGE: source structure OK, estimated rows {estimate if estimate is not None else 'unknown'}")
+                        check_free_space(src, source["source_schema"], source["source_object"], log)
+                        apply_chunks(source_chunks(src, source["source_schema"], source["source_object"], plan, where,
+                                                   log))
+                    finally:
+                        src.close()
             result.rows_read, result.rows_inserted, result.rows_updated = committed.read, committed.inserted, committed.updated
             result.rows_stale, result.rows_deleted = committed.stale, committed.deleted
             log(f"STAGE: {result.rows_read} rows read and applied in {committed.chunk} chunk(s)")

@@ -51,7 +51,7 @@ class FakeConn:
         if "server_version" in sql:
             return [{"v": "16.4"}]
         if "LIMIT" in sql:
-            return self.objects[: params[0]]
+            return self.objects[: params[-1]]
         if "c.relname = %s" in sql:
             t = self.tables.get(params)
             return [{"oid": t["oid"], "relkind": "r", "object_type": "TABLE"}] if t else []
