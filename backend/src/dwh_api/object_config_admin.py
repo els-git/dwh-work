@@ -192,9 +192,10 @@ def _execute(conn, request_id: str, sql: str, params: tuple) -> list[dict]:
 
 _SNAPSHOT_SQL = """
 SELECT mc.metadata_capture_id, mc.finished_at, c.column_name, c.ordinal_position, c.formatted_type,
-       c.is_nullable, c.is_primary_key
+       c.is_nullable, c.is_primary_key, ss.source_type
   FROM meta.source_object_snapshot os
   JOIN meta.metadata_capture mc ON mc.metadata_capture_id = os.metadata_capture_id
+  JOIN meta.source_system ss ON ss.source_system_id = mc.source_system_id
   JOIN meta.source_column_snapshot c ON c.object_snapshot_id = os.object_snapshot_id
  WHERE os.source_object_id = %s
    AND os.metadata_capture_id = (
@@ -237,7 +238,7 @@ def read_snapshot(conn, request_id: str, source_object_id: int) -> dict | None:
                 "name": r["column_name"],
                 "position": r["ordinal_position"],
                 "formatted_type": r["formatted_type"],
-                "type": field_types.normalize_postgres(r["formatted_type"]),
+                "type": field_types.normalize(r.get("source_type"), r["formatted_type"]),
                 "nullable": bool(r["is_nullable"]),
                 "primary_key": bool(r["is_primary_key"]),
             }

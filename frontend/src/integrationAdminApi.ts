@@ -580,11 +580,23 @@ export function testSourceConnection(
 }
 
 
+// I10 (R5): optional schema (exact) and part of the name are filtered on the source server.
 export function listSourceObjects(
   sourceSystemId: number,
+  filters: { schema?: string, search?: string } = {},
 ): Promise<SourceObjectsResult> {
+  const query = new URLSearchParams()
+
+  for (const [name, value] of Object.entries(filters)) {
+    if (value !== undefined && value.trim() !== '') {
+      query.set(name, value.trim())
+    }
+  }
+
+  const suffix = query.toString()
+
   return apiRequest<SourceObjectsResult>(
-    sourceConnectionPath(sourceSystemId) + '/objects',
+    sourceConnectionPath(sourceSystemId) + '/objects' + (suffix === '' ? '' : `?${suffix}`),
   )
 }
 

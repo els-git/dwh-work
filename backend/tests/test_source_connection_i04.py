@@ -145,8 +145,8 @@ class I04FlowTests(unittest.TestCase):
         self.assertIn("false", [s for s, _ in conn.calls if "secret_read_finish" in s][0])
         self.assertEqual(conn.sql_with("record_test"), [])
 
-    def test_non_postgres_source_rejected_before_read(self):
-        conn = Conn(**{"FROM meta.source_system": lambda p: [{"source_type": "ORACLE"}]})
+    def test_unsupported_source_rejected_before_read(self):
+        conn = Conn(**{"FROM meta.source_system": lambda p: [{"source_type": "MYSQL"}]})
         with self.assertRaises(HTTPException) as ctx:
             self.run_test(conn, FakeAdapter())
         self.assertEqual(ctx.exception.status_code, 422)
