@@ -38,6 +38,7 @@ import {
   confirmAction,
 } from './confirmAction'
 import SourceConnectionPanel from './SourceConnectionPanel'
+import { oracleIdentifier } from './oracleName'
 import ObjectConfigPanel from './ObjectConfigPanel'
 
 import {
@@ -658,9 +659,9 @@ function AdminIntegrationsPage() {
           source_system_id:
             objectSystemId,
           source_schema:
-            sourceSchema.trim(),
+            identifierOf(sourceSchema),
           source_object:
-            sourceObject.trim(),
+            identifierOf(sourceObject),
           object_type:
             objectType,
           load_strategy:
@@ -683,8 +684,8 @@ function AdminIntegrationsPage() {
         if (identityChanged) {
           await renameIntegrationSourceObject(
             editingObject.source_object_id,
-            sourceSchema.trim(),
-            sourceObject.trim(),
+            identifierOf(sourceSchema),
+            identifierOf(sourceObject),
           )
         }
         if (objectFieldsChanged) {
@@ -854,6 +855,11 @@ function AdminIntegrationsPage() {
             !== (editingSystem.description ?? null)
         )
 
+  // I10: the schema and name of an object of an Oracle source are saved as Oracle stores them (upper case).
+  const objectSystemIsOracle =
+    (systems.find(item => item.source_system_id === objectSystemId)?.source_type ?? '').trim().toUpperCase() === 'ORACLE'
+  const identifierOf = (text: string): string => (objectSystemIsOracle ? oracleIdentifier(text) : text.trim())
+
   const identityChanged =
     editorMode === 'edit'
     && editingObject !== null
@@ -861,8 +867,8 @@ function AdminIntegrationsPage() {
     && sourceSchema.trim() !== ''
     && sourceObject.trim() !== ''
     && (
-      sourceSchema.trim() !== editingObject.source_schema
-      || sourceObject.trim() !== editingObject.source_object
+      identifierOf(sourceSchema) !== editingObject.source_schema
+      || identifierOf(sourceObject) !== editingObject.source_object
     )
 
   const objectFieldsChanged =
@@ -1499,6 +1505,12 @@ function AdminIntegrationsPage() {
                                 }
                               />
                             </label>
+
+                            {
+                              objectSystemIsOracle && !codeCreate
+                                ? <p className="wide admin-integrations-identity-note">{t('objectIdentity.oracleCase')}</p>
+                                : null
+                            }
 
                             <label>
                               <span><Trans i18nKey="batch.tr0205" /></span>
