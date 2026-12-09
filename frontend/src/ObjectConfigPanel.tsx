@@ -1160,6 +1160,7 @@ function ObjectConfigPanel({
                       type="button"
                       className="admin-secondary-button"
                       disabled={busy}
+                      title={t('objectConfig.checkDriftHint')}
                       onClick={() => { void checkDrift() }}
                     >
                       {t('objectConfig.checkDrift')}
