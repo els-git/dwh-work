@@ -1,0 +1,5 @@
+# One-off Oracle login check (dwh_oracle_check.py): driver for the server, Python 3.13, Linux x86_64.
+# Not part of the DWH environment: installed with --target into /srv/dwh/incoming/oracle_check/lib.
+# cryptography comes from /opt/dwh/current/venv.
+oracledb==26.2.0
+typing_extensions==4.16.0
