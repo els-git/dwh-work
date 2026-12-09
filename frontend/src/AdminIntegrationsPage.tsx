@@ -9,6 +9,7 @@ import type {
 } from 'react'
 
 import {
+  captureSourceSnapshot,
   createIntegrationSourceObject,
   createIntegrationSourceSystem,
   deleteIntegrationSourceObject,
@@ -159,6 +160,12 @@ function AdminIntegrationsPage() {
   const [
     error,
     setError,
+  ] = useState<string | null>(null)
+
+  // I10: result of the schema snapshot taken right after an object of a database source was added or renamed
+  const [
+    notice,
+    setNotice,
   ] = useState<string | null>(null)
 
   const [
@@ -646,9 +653,14 @@ function AdminIntegrationsPage() {
       return
     }
 
+    // I10: a new or renamed object of a database source gets its schema snapshot at once (the snapshot is taken
+    // for every active object of the source: the database accepts only a complete one)
+    let snapshotSystemId: number | null = null
+
     try {
       setSaving(true)
       setError(null)
+      setNotice(null)
 
       if (apiCreate) {
         await createApiObject(objectSystemId, sourceObject.trim(), nullable(objectDescription))
@@ -677,6 +689,7 @@ function AdminIntegrationsPage() {
           description:
             nullable(objectDescription),
         })
+        snapshotSystemId = objectSystemIsDatabase ? objectSystemId : null
       } else if (
         editorMode === 'edit'
         && editingObject !== null
@@ -687,6 +700,7 @@ function AdminIntegrationsPage() {
             identifierOf(sourceSchema),
             identifierOf(sourceObject),
           )
+          snapshotSystemId = objectSystemIsDatabase ? editingObject.source_system_id : null
         }
         if (objectFieldsChanged) {
         await updateIntegrationSourceObject(
@@ -715,6 +729,18 @@ function AdminIntegrationsPage() {
 
       closeEditor()
       await loadAll()
+
+      if (snapshotSystemId !== null) {
+        try {
+          const result = await captureSourceSnapshot(snapshotSystemId)
+          setNotice(t('objectIdentity.snapshotAfterSave', {
+            objects: result.objects_captured,
+            columns: result.columns_captured,
+          }))
+        } catch (snapshotError) {
+          setError(t('objectIdentity.snapshotAfterSaveFailed', { reason: errorMessage(snapshotError) }))
+        }
+      }
     } catch (saveError) {
       setError(
         errorMessage(
@@ -858,6 +884,9 @@ function AdminIntegrationsPage() {
   // I10: the schema and name of an object of an Oracle source are saved as Oracle stores them (upper case).
   const objectSystemIsOracle =
     (systems.find(item => item.source_system_id === objectSystemId)?.source_type ?? '').trim().toUpperCase() === 'ORACLE'
+  const objectSystemIsDatabase =
+    ['POSTGRESQL', 'ORACLE'].includes(
+      (systems.find(item => item.source_system_id === objectSystemId)?.source_type ?? '').trim().toUpperCase())
   const identifierOf = (text: string): string => (objectSystemIsOracle ? oracleIdentifier(text) : text.trim())
 
   const identityChanged =
@@ -997,6 +1026,8 @@ function AdminIntegrationsPage() {
             )
           : null
       }
+
+      {notice ? <p className="admin-integrations-identity-note" role="status">{notice}</p> : null}
 
       {
         mode === 'systems'
