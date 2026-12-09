@@ -1041,6 +1041,8 @@ const resources = {
       "objectIdentity": {
         "checking": "Checking whether the object is used…",
         "oracleCase": "Oracle source: the schema and name are saved in upper case, as Oracle stores them (z#table becomes Z#TABLE). For a name in mixed case write it in double quotes.",
+        "snapshotAfterSave": "Schema snapshot of the source taken: {{objects}} objects, {{columns}} columns — the mapping of the object is available.",
+        "snapshotAfterSaveFailed": "The object is saved, but the schema snapshot failed: {{reason}}. Take it in the «Connection» panel of the source.",
         "editable": "The object is not used yet (no snapshot, mapping or loads): its schema and name can be changed, or the object can be deleted.",
         "locked": "Schema and name are locked: the object is used ({{tables}}).",
         "delete": "Delete object",
@@ -2601,6 +2603,8 @@ const resources = {
       "objectIdentity": {
         "checking": "Проверка, используется ли объект…",
         "oracleCase": "Источник Oracle: схема и имя сохраняются заглавными, как их хранит Oracle (z#table станет Z#TABLE). Имя в смешанном регистре пишите в двойных кавычках.",
+        "snapshotAfterSave": "Снимок структуры источника снят: объектов {{objects}}, колонок {{columns}} — маппинг объекта доступен.",
+        "snapshotAfterSaveFailed": "Объект сохранён, но снимок структуры не снят: {{reason}}. Снимите его в панели «Подключение» источника.",
         "editable": "Объект ещё не используется (нет снимка, маппинга и загрузок): схему и имя можно изменить или удалить объект.",
         "locked": "Схема и имя закрыты: объект используется ({{tables}}).",
         "delete": "Удалить объект",
@@ -4161,6 +4165,8 @@ const resources = {
       "objectIdentity": {
         "checking": "Obyektin istifadə olunub-olunmadığı yoxlanılır…",
         "oracleCase": "Oracle mənbəyi: sxem və ad Oracle-da saxlandığı kimi böyük hərflərlə yazılır (z#table → Z#TABLE). Qarışıq registrli adı qoşa dırnaqda yazın.",
+        "snapshotAfterSave": "Mənbənin struktur snapshotu çıxarıldı: {{objects}} obyekt, {{columns}} sütun — obyektin mappinqi mövcuddur.",
+        "snapshotAfterSaveFailed": "Obyekt saxlanıldı, lakin struktur snapshotu çıxarılmadı: {{reason}}. Onu mənbənin «Qoşulma» panelində çıxarın.",
         "editable": "Obyekt hələ istifadə olunmur (snapshot, maplama və yükləmə yoxdur): sxemi və adı dəyişmək və ya obyekti silmək olar.",
         "locked": "Sxem və ad bağlıdır: obyekt istifadə olunur ({{tables}}).",
         "delete": "Obyekti sil",
