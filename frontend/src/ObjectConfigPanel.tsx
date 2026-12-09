@@ -97,7 +97,35 @@ function strategyOf(
     change_column: raw.change_column ?? null,
     overlap_minutes: raw.overlap_minutes ?? DEFAULT_OVERLAP_MINUTES,
     delete_flag_column: raw.delete_flag_column ?? null,
+    initial_watermark: raw.initial_watermark ?? null,
   }
+}
+
+
+// I29 (R5): formats of a start value by the type of the change field (the same as package 045).
+const START_VALUE_FORMATS: Record<string, { pattern: RegExp, format: string }> = {
+  DATE: { pattern: /^\d{4}-\d{2}-\d{2}$/, format: 'YYYY-MM-DD' },
+  TIMESTAMP: { pattern: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/, format: 'YYYY-MM-DD[ HH:MM[:SS]]' },
+  TIMESTAMPTZ: {
+    pattern: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?([+-]\d{2}(:\d{2})?|Z)$/,
+    format: 'YYYY-MM-DD HH:MM[:SS]+04:00',
+  },
+  INTEGER: { pattern: /^-?\d{1,10}$/, format: '123' },
+  BIGINT: { pattern: /^-?\d{1,19}$/, format: '123' },
+}
+
+// Type kind of a target column type for START_VALUE_FORMATS ("timestamp with time zone" -> TIMESTAMPTZ).
+const START_VALUE_KINDS: Record<string, string> = {
+  'date': 'DATE',
+  'timestamp': 'TIMESTAMP',
+  'timestamp without time zone': 'TIMESTAMP',
+  'timestamptz': 'TIMESTAMPTZ',
+  'timestamp with time zone': 'TIMESTAMPTZ',
+  'integer': 'INTEGER',
+  'int': 'INTEGER',
+  'int4': 'INTEGER',
+  'bigint': 'BIGINT',
+  'int8': 'BIGINT',
 }
 
 
@@ -186,6 +214,9 @@ function ObjectConfigPanel({
   const [overlapText, setOverlapText] = useState(String(DEFAULT_OVERLAP_MINUTES))
 
   const [deleteSource, setDeleteSource] = useState('')
+
+  // I29: start value of the first incremental read (databases only).
+  const [startText, setStartText] = useState('')
 
   // Responses for an older load are ignored.
   const requestSequence = useRef(0)
@@ -277,6 +308,7 @@ function ObjectConfigPanel({
       setChangeSource(sourceOf(strategy?.change_column))
       setOverlapText(String(strategy?.overlap_minutes ?? DEFAULT_OVERLAP_MINUTES))
       setDeleteSource(sourceOf(strategy?.delete_flag_column))
+      setStartText(strategy?.initial_watermark ?? '')
       setIssues(value.config.draft?.last_validation?.issues ?? null)
     },
     [suggestedTable],
@@ -388,6 +420,16 @@ function ObjectConfigPanel({
 
   const overlapValid = overlapMinutes >= 0 && overlapMinutes <= MAX_OVERLAP_MINUTES
 
+  const startAllowed = !isApi && !isFile && loadStrategy === 'INCREMENTAL'
+
+  const changeRow = changeSource === '' ? undefined : rows.find(row => row.included && row.source_column === changeSource)
+
+  const startFormat = changeRow === undefined ? undefined : START_VALUE_FORMATS[START_VALUE_KINDS[baseType(effectiveTargetType(changeRow)).trim().toLowerCase()] ?? '']
+
+  const startValue = startAllowed ? startText.trim() : ''
+
+  const startValid = startValue === '' || startFormat === undefined || startFormat.pattern.test(startValue)
+
   function buildDefinition(): ObjectConfigDefinition {
     const included = rows.filter(row => row.included)
 
@@ -426,6 +468,7 @@ function ObjectConfigPanel({
       change_column: targetOf(changeSource),
       overlap_minutes: overlapValid ? overlapMinutes : DEFAULT_OVERLAP_MINUTES,
       delete_flag_column: targetOf(deleteSource),
+      initial_watermark: startValue === '' ? null : startValue,
     }
   }
 
@@ -442,6 +485,7 @@ function ObjectConfigPanel({
     (targetTable === '' || NAME_PATTERN.test(targetTable))
     && edited.fields.every(field => NAME_PATTERN.test(field.target_column))
     && overlapValid
+    && startValid
 
   const lastValidation = draft?.last_validation ?? null
 
@@ -867,6 +911,31 @@ function ObjectConfigPanel({
                         onChange={event => setOverlapText(event.target.value.trim())}
                       />
                     </label>
+
+                    {
+                      !isApi && !isFile && (
+                        <label className="wide">
+                          <span>{t('objectConfig.startValue')}</span>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={startText}
+                            placeholder={startFormat?.format ?? ''}
+                            disabled={busy || loadStrategy !== 'INCREMENTAL'}
+                            title={loadStrategy !== 'INCREMENTAL' ? t('objectConfig.overlapOnlyIncremental') : undefined}
+                            aria-invalid={!startValid}
+                            onChange={event => setStartText(event.target.value)}
+                          />
+                          <small className={startValid ? undefined : 'error'}>
+                            {
+                              startValid
+                                ? t('objectConfig.startValueHint', { format: startFormat?.format ?? '—' })
+                                : t('objectConfig.startValueInvalid', { format: startFormat?.format ?? '' })
+                            }
+                          </small>
+                        </label>
+                      )
+                    }
 
                     <label>
                       <span>{t('objectConfig.deleteFlag')}</span>

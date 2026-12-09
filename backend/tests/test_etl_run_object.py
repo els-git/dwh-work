@@ -354,6 +354,64 @@ class IncrementalTest(unittest.TestCase):
         (inc,) = [p for t, p in conn.calls if "object_run_record_increment" in t]
         self.assertEqual(inc[1:3], (None, "2026-11-05 12:00:00+04"))
 
+    def start_value(self, watermark, force_full=False, object_type=None):
+        d = incremental()
+        d["strategy"]["initial_watermark"] = "2025-01-01 00:00+04"
+        begin = dict(BEGIN, definition=d, watermark=watermark)
+        if object_type:
+            begin["source"] = dict(BEGIN["source"], object_type=object_type)
+        conn = dwh_conn(begin=begin)
+        conn.handlers["pg_attribute"] = lambda p: [("id", "bigint"), ("amount", "bigint"),
+                                                   ("changed_at", "timestamp with time zone"), ("is_deleted", "boolean")]
+        conn.handlers["max("] = lambda p: ("2026-11-05 12:00:00+04", "2026-11-05 12:00:00+04")
+        seen = {}
+
+        class Source:
+            def close(self):
+                pass
+        original = (ro.source_columns, ro.stage_rows, ro.validate_key, ro.apply_rows, ro.estimated_rows,
+                    ro.source_chunks)
+        try:
+            ro.source_columns = lambda c, s, t: {"id": "BIGINT", "amount": "BIGINT", "changed_at": "TIMESTAMPTZ",
+                                                 "is_deleted": "BOOLEAN"}
+            ro.stage_rows = lambda d, p, rows, log=None: 5
+            ro.estimated_rows = lambda c, s, t: 10
+            ro.validate_key = lambda d, p: None
+            ro.apply_rows = lambda d, p, run: (1, 1, 0, 0)
+            ro.source_chunks = lambda c, s, t, p, where, log=None: seen.update(where=where) or iter([[()] * 5])
+            logs = []
+            result = ro.run_object(16, dwh_connect=lambda: conn, read_credential=lambda c: SECRET,
+                                   source_connect_fn=lambda c, p: Source(), force_full=force_full, log=logs.append)
+        finally:
+            (ro.source_columns, ro.stage_rows, ro.validate_key, ro.apply_rows, ro.estimated_rows,
+             ro.source_chunks) = original
+        (inc,) = [p for t, p in conn.calls if "object_run_record_increment" in t]
+        return result, seen, inc, logs
+
+    def test_first_run_starts_from_start_value(self):
+        """I29 (045): no watermark yet -> the start value of the version, without the overlap."""
+        result, seen, inc, logs = self.start_value(None)
+        self.assertEqual(result.status, "SUCCESS")
+        self.assertIn("CAST('2025-01-01 00:00+04' AS timestamptz) - make_interval(mins => 0)", self.render(seen["where"]))
+        self.assertEqual(inc[1], "2025-01-01 00:00+04")
+        self.assertTrue(any("first run from the start value 2025-01-01 00:00+04" in m for m in logs))
+
+    def test_watermark_wins_over_start_value(self):
+        result, seen, inc, logs = self.start_value("2026-11-05 10:00:00+04")
+        self.assertIn("2026-11-05 10:00:00+04' AS timestamptz) - make_interval(mins => 10)", self.render(seen["where"]))
+        self.assertEqual(inc[1], "2026-11-05 10:00:00+04")
+
+    def test_rerun_in_full_reads_from_start_value(self):
+        """I29 (R2 = A): "rerun in full" reads from the start value, not the whole table."""
+        result, seen, inc, logs = self.start_value("2026-11-05 10:00:00+04", force_full=True)
+        self.assertIn("CAST('2025-01-01 00:00+04' AS timestamptz) - make_interval(mins => 0)", self.render(seen["where"]))
+        self.assertTrue(any("rerun in full from the start value" in m for m in logs))
+
+    def test_start_value_ignored_by_full_strategy(self):
+        d = definition()
+        d["strategy"] = {"load_strategy": "FULL", "initial_watermark": "2025-01-01"}
+        self.assertIsNone(ro.Plan(**d).initial_watermark)
+
 
 class SlowSourceCursor:
     """Source cursor whose statements block until the watchdog cancels them (or answer at once)."""
@@ -497,6 +555,127 @@ class EstimateTest(unittest.TestCase):
         finally:
             shutil.disk_usage = original
         self.assertTrue(any("free on the DWH disk 10240 MB" in m for m in messages))
+
+    class PartSrc:
+        """Size of the table for the first query, the count of the part for the second (I29)."""
+
+        def __init__(self, size, rows, hang=False):
+            self.size, self.rows, self.hang, self.cancelled, self.statements = size, rows, hang, False, []
+
+        def cursor(self):
+            outer = self
+
+            class Cur:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def execute(self, q, p=None):
+                    outer.statements.append(q)
+                    if not isinstance(q, str) and outer.hang:
+                        import time
+                        while not outer.cancelled:
+                            time.sleep(0.01)
+                        raise RuntimeError("canceling statement due to user request")
+
+                def fetchone(self):
+                    return (outer.size,) if len(outer.statements) == 1 else (outer.rows,)
+            return Cur()
+
+        def cancel(self):
+            self.cancelled = True
+
+        def rollback(self):
+            pass
+
+    def test_free_space_of_the_part(self):
+        """I29 (R3 = A): the whole table does not fit; the counted part does (or the count does not finish)."""
+        import shutil
+        from psycopg import sql
+        original = (shutil.disk_usage, ro.PART_COUNT_SECONDS)
+        where = sql.SQL("{} >= CAST({} AS date)").format(sql.Identifier("d"), sql.Literal("2025-01-01"))
+        messages = []
+        try:
+            shutil.disk_usage = lambda p: shutil._ntuple_diskusage(100 * 2**30, 90 * 2**30, 10 * 2**30)
+            src = self.PartSrc(40 * 2**30, 50)
+            ro.check_free_space(src, "s", "t", messages.append, where=where, total_rows=1000)  # 2 GB of 40 GB
+            self.assertIn("count(*)", src.statements[1].as_string(None))
+            self.assertTrue(any("part has 50 of about 1000 rows, about 2048 MB" in m for m in messages))
+            with self.assertRaises(ro.RunError) as ctx:
+                ro.check_free_space(self.PartSrc(40 * 2**30, 900), "s", "t", messages.append, where=where,
+                                    total_rows=1000)
+            self.assertEqual(ctx.exception.code, "DISK_SPACE")
+            with self.assertRaises(ro.RunError) as ctx:  # no statistics: the whole size is checked
+                ro.check_free_space(self.PartSrc(40 * 2**30, 1), "s", "t", messages.append, where=where,
+                                    total_rows=None)
+            self.assertEqual(ctx.exception.code, "DISK_SPACE")
+            small = self.PartSrc(1 * 2**30, 1)
+            ro.check_free_space(small, "s", "t", messages.append, where=where, total_rows=1000)
+            self.assertEqual(len(small.statements), 1)  # the whole table fits: no count
+            ro.PART_COUNT_SECONDS = 0.05
+            with self.assertRaises(ro.RunError) as ctx:
+                ro.check_free_space(self.PartSrc(40 * 2**30, 1, hang=True), "s", "t", messages.append,
+                                    where=where, total_rows=1000)
+            self.assertEqual(ctx.exception.code, "DISK_SPACE_UNKNOWN")
+        finally:
+            shutil.disk_usage, ro.PART_COUNT_SECONDS = original
+
+    def test_oracle_free_space_of_the_part(self):
+        import shutil
+
+        class OraConn:
+            def __init__(self):
+                self.statements = []
+
+            def cursor(self):
+                outer = self
+
+                class Cur:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *a):
+                        return False
+
+                    def execute(self, q, p=None):
+                        outer.statements.append((q, p))
+
+                    def fetchall(self):
+                        return [(50,)]
+                return Cur()
+
+            def rollback(self):
+                pass
+
+            def cancel(self):
+                pass
+        plan = ro.Plan("stg", "t", [
+            {"target_column": "id", "source_column": "ID", "source_type": "BIGINT", "target_type": "BIGINT",
+             "write_policy": "AUTHORITATIVE"},
+            {"target_column": "changed", "source_column": "CHANGED", "source_type": "TIMESTAMP",
+             "target_type": "TIMESTAMP", "write_policy": "AUTHORITATIVE"}], ["id"],
+            {"load_strategy": "INCREMENTAL", "change_column": "changed", "initial_watermark": "2025-01-01"})
+        plan.overlap_minutes = 0
+        original = shutil.disk_usage
+        messages = []
+        try:
+            shutil.disk_usage = lambda p: shutil._ntuple_diskusage(100 * 2**30, 90 * 2**30, 10 * 2**30)
+            conn = OraConn()
+            ro.oracle_check_free_space(208 * 2**30, messages.append, conn=conn, schema="IBS", table="T", plan=plan,
+                                       watermark="2025-01-01", total_rows=1000)  # 50 of 1000 rows: 10.4 GB
+            self.fail("10.4 GB x 3 does not fit into 10 GB")
+        except ro.RunError as exc:
+            self.assertEqual(exc.code, "DISK_SPACE")
+            (statement, params), = conn.statements
+            self.assertEqual(statement, 'SELECT COUNT(*) FROM "IBS"."T" WHERE "CHANGED" >= :watermark')
+            import datetime
+            self.assertEqual(params, {"watermark": datetime.datetime(2025, 1, 1)})
+            ro.oracle_check_free_space(208 * 2**30, messages.append, conn=OraConn(), schema="IBS", table="T",
+                                       plan=plan, watermark="2025-01-01", total_rows=100_000)  # 0.1 GB part
+        finally:
+            shutil.disk_usage = original
 
     def test_chunk_size_setting(self):
         os.environ["DWH_LOAD_CHUNK_ROWS"] = "500"

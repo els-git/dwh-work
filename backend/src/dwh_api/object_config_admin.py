@@ -11,6 +11,7 @@ never executed here (decision M5).
 
 from __future__ import annotations
 
+import re
 from contextlib import closing
 from typing import Any, Literal
 from uuid import uuid4
@@ -71,6 +72,8 @@ class ObjectConfigDocument(BaseModel):
     change_column: str | None = Field(default=None, pattern=NAME_PATTERN)
     overlap_minutes: int = Field(default=10, ge=0, le=10080)
     delete_flag_column: str | None = Field(default=None, pattern=NAME_PATTERN)
+    # I29 (package 045): change value the first read of the version starts from (INCREMENTAL only).
+    initial_watermark: str | None = Field(default=None, max_length=100)
 
 
 class DraftSaveRequest(BaseModel):
@@ -379,7 +382,35 @@ def strategy_of(definition: dict) -> dict:
         "change_column": raw.get("change_column"),
         "overlap_minutes": 10 if raw.get("overlap_minutes") is None else int(raw.get("overlap_minutes")),
         "delete_flag_column": raw.get("delete_flag_column"),
+        "initial_watermark": (str(raw.get("initial_watermark")).strip() or None)
+        if raw.get("initial_watermark") is not None else None,
     }
+
+
+# I29 (R5): formats of a start value, the same as meta.initial_watermark_valid of package 045.
+START_VALUE_PATTERNS = {
+    "DATE": re.compile(r"\d{4}-\d{2}-\d{2}"),
+    "TIMESTAMP": re.compile(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?"),
+    "TIMESTAMPTZ": re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?([+-]\d{2}(:\d{2})?|Z)"),
+    "INTEGER": re.compile(r"-?\d{1,10}"),
+    "BIGINT": re.compile(r"-?\d{1,19}"),
+}
+
+
+def start_value_valid(value: str, kind: str) -> bool:
+    """True when ``value`` is a start value of the change column type ``kind``."""
+    import datetime as dt
+
+    pattern = START_VALUE_PATTERNS.get(kind)
+    if pattern is None or not pattern.fullmatch(value):
+        return False
+    try:
+        if kind in ("INTEGER", "BIGINT"):
+            return -(2 ** (31 if kind == "INTEGER" else 63)) <= int(value) < 2 ** (31 if kind == "INTEGER" else 63)
+        dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
 
 
 def _written(f: dict | None) -> bool:
@@ -402,6 +433,14 @@ def validate_strategy(definition: dict, by_target: dict) -> list[dict]:
               or field_types.parse(f["source_type"])[0] not in CHANGE_COLUMN_TYPES):
             # The engine compares the source column with the watermark in the source type.
             issues.append(_issue("ERROR", "CHANGE_COLUMN_TYPE", change, target_type=f["target_type"]))
+    start = strategy["initial_watermark"]
+    if start:
+        f = by_target.get(change) if change else None
+        if strategy["load_strategy"] != "INCREMENTAL":
+            issues.append(_issue("ERROR", "START_VALUE_NOT_INCREMENTAL"))
+        elif _written(f) and not start_value_valid(start, field_types.parse(f["target_type"])[0]):
+            issues.append(_issue("ERROR", "START_VALUE_FORMAT", change, value=start,
+                                 target_type=f["target_type"]))
     if flag:
         f = by_target.get(flag)
         if not _written(f):

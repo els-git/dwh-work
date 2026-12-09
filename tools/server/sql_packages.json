@@ -898,5 +898,35 @@
       "label": "043",
       "expected": 6
     }
+  },
+  "045": {
+    "number": "045",
+    "owner": "dwh_admin",
+    "marker": "meta.initial_watermark_valid(text,text)",
+    "copy_db": "dwh_i29_045_test",
+    "check_expected": 6,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/045_initial_watermark.sql",
+      "sha256": "D4221BDB0D8C1D74C2FDE3346300FDB51055FAE9359ED152DB3983FA2687D9A4"
+    },
+    "down": {
+      "path": "database/migrations/045_initial_watermark.down.sql",
+      "sha256": "4E2F2E4E4CE26BFB5A829F879D5AB76EDBE4293F75964D09B1C98CCD57821335"
+    },
+    "check": {
+      "path": "database/checks/045_initial_watermark_check.sql",
+      "sha256": "CF966B4996E73F5CB9875F1F7D5737E87637FE2C9F8A054CB47892B779B9630A"
+    },
+    "test": {
+      "path": "database/tests/045_initial_watermark_test.sql",
+      "sha256": "8F72615E375E93C601D516429683C06738CA1DAA35A99DCB2648515C05747EA0"
+    },
+    "previous_check": {
+      "path": "database/checks/044_mart_charts_check.sql",
+      "sha256": "80F34CC4F50BA5F3B39B461E049A003167D8A3857963CC90392FF582C533C04D",
+      "label": "044",
+      "expected": 6
+    }
   }
 }

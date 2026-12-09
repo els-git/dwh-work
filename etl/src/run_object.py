@@ -157,6 +157,8 @@ class Plan:
         if self.load_strategy == "INCREMENTAL" and self.change_field is None:
             raise RunError("CONFIG_INVALID", "Incremental strategy without a change column")
         self.overlap_minutes = int(strategy.get("overlap_minutes") or 0)
+        # I29 (045): change value the first read of the version starts from (no overlap is subtracted from it).
+        self.initial_watermark = (strategy.get("initial_watermark") or None) if self.load_strategy == "INCREMENTAL" else None
         self.delete_flag = strategy.get("delete_flag_column")
         if self.delete_flag and self.delete_flag not in self.columns:
             raise RunError("CONFIG_INVALID", "Delete flag is not a written field")
@@ -692,8 +694,13 @@ def oracle_size(conn, schema: str, table: str) -> tuple[int | None, int | None]:
     return count, (count * int(rows[0][1]) if rows[0][1] is not None else None)
 
 
-def oracle_check_free_space(size: int | None, log: Callable[[str], None]) -> None:
-    """I21 (B3) for Oracle: rows x average row length x 3 must fit on the disk of the DWH database."""
+def oracle_check_free_space(size: int | None, log: Callable[[str], None], *, conn=None, schema: str = "",
+                            table: str = "", plan: Plan | None = None, watermark: str | None = None,
+                            total_rows: int | None = None) -> None:
+    """I21 (B3) for Oracle: rows x average row length x 3 must fit on the disk of the DWH database.
+
+    I29 (R3): when the whole table does not fit and an incremental filter is read, the rows of the part are
+    counted (SELECT COUNT(*) with the filter, PART_COUNT_SECONDS) and their share of the size is checked."""
     import shutil
 
     if not size:
@@ -704,9 +711,15 @@ def oracle_check_free_space(size: int | None, log: Callable[[str], None]) -> Non
     except OSError:
         return
     log(f"STAGE: source size about {size // 2**20} MB (statistics), free on the DWH disk {free // 2**20} MB")
-    if size * 3 > free:
-        raise RunError("DISK_SPACE", f"Source object is about {size // 2**20} MB; loading needs about "
-                       f"{size * 3 // 2**20} MB, the DWH disk has {free // 2**20} MB free")
+    increment = oracle_watermark(plan, watermark) if plan is not None and watermark is not None else None
+    if size * 3 > free and increment and conn is not None:
+        statement = (f"SELECT COUNT(*) FROM {_quoted(schema)}.{_quoted(table)} WHERE {increment[0]}")
+
+        def count() -> int:
+            return int(_oracle_rows(conn, statement, {"watermark": increment[1]}, schema, table)[0][0])
+
+        size = part_size(size, total_rows, counted_part(conn, count, schema, table, log), log)
+    check_part_fits(size, free, schema, table)
 
 
 def oracle_key_order(conn, schema: str, table: str, columns: list[str]) -> tuple[list[str], bool] | None:
@@ -765,7 +778,7 @@ def oracle_watermark(plan: Plan, watermark: str | None):
             return f"{column} >= :watermark", int(watermark)
         value = datetime.datetime.fromisoformat(watermark) - datetime.timedelta(minutes=plan.overlap_minutes)
     except ValueError:
-        raise RunError("CONFIG_INVALID", "Watermark of the last run is not a value of the change column") from None
+        raise RunError("CONFIG_INVALID", "Watermark (or start value) is not a value of the change column") from None
     if kind == "TIMESTAMPTZ":
         if value.tzinfo is None:
             value = value.replace(tzinfo=datetime.timezone.utc)
@@ -1178,9 +1191,13 @@ def committed_rows(result, committed: ChunkTotals | None, error: RunError) -> No
                          "and stay; run again to load the rest]")
 
 
-def check_free_space(src, schema: str, table: str, log: Callable[[str], None]) -> None:
+def check_free_space(src, schema: str, table: str, log: Callable[[str], None], *,
+                     where: sql.Composable | None = None, total_rows: int | None = None) -> None:
     """I21 (B3): the source size times 3 (STG, ODS, history) must fit on the disk of the DWH database, when both
-    are known (DWH_PG_DATA_DIR, default /var/lib/postgresql); otherwise the check is skipped."""
+    are known (DWH_PG_DATA_DIR, default /var/lib/postgresql); otherwise the check is skipped.
+
+    I29 (R3): when the whole table does not fit and only a part is read (``where``), the part is counted
+    (time limit PART_COUNT_SECONDS) and its share of the table size is checked instead."""
     import shutil
 
     path = os.environ.get("DWH_PG_DATA_DIR", "").strip() or "/var/lib/postgresql"
@@ -1200,11 +1217,84 @@ def check_free_space(src, schema: str, table: str, log: Callable[[str], None]) -
         return
     if not row or not row[0]:
         return
-    needed = int(row[0]) * 3
-    log(f"STAGE: source size {int(row[0]) // 2**20} MB, free on the DWH disk {free // 2**20} MB")
-    if needed > free:
-        raise RunError("DISK_SPACE", f"Source object is about {int(row[0]) // 2**20} MB; loading needs about "
-                       f"{needed // 2**20} MB, the DWH disk has {free // 2**20} MB free")
+    size = int(row[0])
+    log(f"STAGE: source size {size // 2**20} MB, free on the DWH disk {free // 2**20} MB")
+    if size * 3 > free and where is not None:
+        statement = sql.SQL("SELECT count(*) FROM {}.{} WHERE {}").format(
+            sql.Identifier(schema), sql.Identifier(table), where)
+
+        def count() -> int:
+            try:
+                with src.cursor() as cur:
+                    cur.execute(statement)
+                    return int(cur.fetchone()[0])
+            finally:
+                try:
+                    src.rollback()
+                except Exception:  # noqa: BLE001
+                    pass
+
+        size = part_size(size, total_rows, counted_part(src, count, schema, table, log), log)
+    check_part_fits(size, free, schema, table)
+
+
+# I29 (R3): time limit of counting the rows read by an incremental filter for the space check
+PART_COUNT_SECONDS = 120
+
+
+def counted_part(conn, count: Callable[[], int], schema: str, table: str, log: Callable[[str], None]) -> int:
+    """Rows of the incremental part (SELECT COUNT(*) with the filter, read-only); cancelled after
+    PART_COUNT_SECONDS -> DISK_SPACE_UNKNOWN: without the size of the part the load does not start (R3 = A)."""
+    import threading
+
+    log(f"STAGE: the whole source does not fit on the DWH disk; counting the rows of the part "
+        f"(at most {PART_COUNT_SECONDS} s)")
+    fired = threading.Event()
+
+    def stop() -> None:
+        fired.set()
+        try:
+            conn.cancel()
+        except Exception:  # noqa: BLE001 - the error of the count is reported below
+            pass
+
+    timer = threading.Timer(PART_COUNT_SECONDS, stop)
+    timer.daemon = True
+    timer.start()
+    try:
+        return count()
+    except RunError:
+        if fired.is_set():
+            raise RunError("DISK_SPACE_UNKNOWN", f"Rows of {schema}.{table} after the start value were not counted "
+                           f"within {PART_COUNT_SECONDS} s; the size of the part is unknown, loading did not start "
+                           "(an index on the change column makes the count fast)") from None
+        raise
+    except Exception as exc:  # noqa: BLE001
+        if fired.is_set():
+            raise RunError("DISK_SPACE_UNKNOWN", f"Rows of {schema}.{table} after the start value were not counted "
+                           f"within {PART_COUNT_SECONDS} s; the size of the part is unknown, loading did not start "
+                           "(an index on the change column makes the count fast)") from None
+        raise RunError("SOURCE_ERROR", f"source: counting the rows of {schema}.{table} failed "
+                       f"({type(exc).__name__})") from None
+    finally:
+        timer.cancel()
+
+
+def part_size(size: int, total_rows: int | None, rows: int, log: Callable[[str], None]) -> int:
+    """Bytes of the part: its share of the rows (statistics of the source) times the table size; without
+    statistics the whole size is kept."""
+    if not total_rows or total_rows <= 0:
+        log(f"STAGE: part has {rows} rows; the source has no row statistics, the whole size is checked")
+        return size
+    part = size * min(rows, total_rows) // total_rows if rows < total_rows else size
+    log(f"STAGE: part has {rows} of about {total_rows} rows, about {part // 2**20} MB")
+    return part
+
+
+def check_part_fits(size: int, free: int, schema: str, table: str) -> None:
+    if size * 3 > free:
+        raise RunError("DISK_SPACE", f"Source object is about {size // 2**20} MB; loading needs about "
+                       f"{size * 3 // 2**20} MB, the DWH disk has {free // 2**20} MB free")
 
 
 # I13-01 (R1 = A'): pages with at least this many records are checked for the fields of the mapping
@@ -1431,9 +1521,18 @@ def run_object(source_object_id: int, *, dwh_connect: Callable[[], Any], read_cr
             result.load_strategy = plan.load_strategy
             result.watermark_from = (begin.get("watermark") if plan.load_strategy == "INCREMENTAL" and not force_full
                                      else None)
+            # I29 (045, R2): without a watermark (first run of the version, "rerun in full") a database source
+            # starts from the start value of the version; no overlap is subtracted from it.
+            from_start = (result.watermark_from is None and plan.initial_watermark is not None
+                          and source.get("object_type") not in ("FILE", "API"))
+            if from_start:
+                result.watermark_from = plan.initial_watermark
+                plan.overlap_minutes = 0
             where = increment_filter(plan, result.watermark_from)
             log(f"STAGE: strategy {plan.load_strategy}" + (
-                f", watermark {result.watermark_from}, overlap {plan.overlap_minutes} min" if where is not None
+                f", {'rerun in full' if force_full else 'first run'} from the start value {result.watermark_from}"
+                if from_start
+                else f", watermark {result.watermark_from}, overlap {plan.overlap_minutes} min" if where is not None
                 else (", full read requested" if force_full and plan.load_strategy == "INCREMENTAL"
                       else (", first run: full read" if plan.load_strategy == "INCREMENTAL" else ""))))
             check_target(dwh, plan)
@@ -1510,7 +1609,9 @@ def run_object(source_object_id: int, *, dwh_connect: Callable[[], Any], read_cr
                         estimate, size = oracle_size(src, schema_, table_)
                         log("STAGE: source structure OK, estimated rows "
                             + (str(estimate) if estimate is not None else "unknown"))
-                        oracle_check_free_space(size, log)
+                        oracle_check_free_space(size, log, conn=src, schema=schema_, table=table_, plan=plan,
+                                                watermark=result.watermark_from if where is not None else None,
+                                                total_rows=estimate)
                         apply_chunks(oracle_chunks(src, schema_, table_, plan,
                                                    result.watermark_from if where is not None else None, log))
                     finally:
@@ -1523,7 +1624,8 @@ def run_object(source_object_id: int, *, dwh_connect: Callable[[], Any], read_cr
                         check_structure(plan, source_columns(src, source["source_schema"], source["source_object"]))
                         estimate = estimated_rows(src, source["source_schema"], source["source_object"])
                         log(f"STAGE: source structure OK, estimated rows {estimate if estimate is not None else 'unknown'}")
-                        check_free_space(src, source["source_schema"], source["source_object"], log)
+                        check_free_space(src, source["source_schema"], source["source_object"], log, where=where,
+                                         total_rows=estimate)
                         apply_chunks(source_chunks(src, source["source_schema"], source["source_object"], plan, where,
                                                    log))
                     finally:
