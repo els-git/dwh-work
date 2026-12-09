@@ -129,7 +129,18 @@ KNOWLEDGE: dict[str, Cause] = {
         "Не хватает места на диске DWH", "Not enough disk space on DWH", "DWH diskində yer çatmır",
         "Освободите место или расширьте диск сервера", "Free space or extend the server disk",
         "Yer boşaldın və ya server diskini genişləndirin",
-        "Перед загрузкой размер таблицы источника × 3 сравнивается со свободным местом раздела PostgreSQL сервера.",
+        "Перед загрузкой размер таблицы источника × 3 сравнивается со свободным местом раздела PostgreSQL сервера. "
+        "Для большой таблицы в «Маппинге» можно задать начальное значение INCREMENTAL (I29): тогда проверяется "
+        "только читаемая часть.",
+        "ADMIN"),
+    "DISK_SPACE_UNKNOWN": _c(
+        "Не удалось оценить размер части таблицы", "The size of the table part is unknown",
+        "Cədvəl hissəsinin ölçüsü məlum deyil",
+        "Попросите у владельца источника индекс по полю изменения или задайте более позднее начальное значение",
+        "Ask the source owner for an index on the change field or set a later start value",
+        "Mənbə sahibindən dəyişiklik sahəsinə indeks istəyin və ya daha gec başlanğıc dəyər verin",
+        "Таблица целиком не помещается на диск DWH; строки после отметки или начального значения считаются "
+        "запросом COUNT(*) не дольше 120 с. Подсчёт не уложился — загрузка не началась (решение Р3 I29).",
         "ADMIN"),
     "LOCK_TIMEOUT": _c(
         "Таблица источника заблокирована", "The source table is locked", "Mənbə cədvəli kilidlənib",

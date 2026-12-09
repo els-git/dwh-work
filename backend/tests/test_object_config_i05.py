@@ -188,7 +188,7 @@ class StrategyTest(unittest.TestCase):
     def test_full_default_and_incremental(self):
         self.assertEqual(oca.strategy_of(good_definition()),
                          {"load_strategy": "FULL", "change_column": None, "overlap_minutes": 10,
-                          "delete_flag_column": None})
+                          "delete_flag_column": None, "initial_watermark": None})
         d = dict(good_definition(), load_strategy="INCREMENTAL", change_column="created", overlap_minutes=0)
         self.assertEqual(codes(oca.validate_definition(d, SNAPSHOT, TARGET)), [])
         nested = dict(good_definition(), strategy={"load_strategy": "INCREMENTAL", "change_column": "id"})
@@ -214,6 +214,29 @@ class StrategyTest(unittest.TestCase):
         d["change_column"] = "pin"  # source TEXT(20): not comparable with the watermark
         self.assertEqual(codes(oca.validate_strategy(d, {f["target_column"]: f for f in d["fields"]})),
                          ["CHANGE_COLUMN_TYPE"])
+
+    def test_start_value(self):
+        """I29 (045, R5): start value only for INCREMENTAL and in the format of the change column type."""
+        by = lambda d: {f["target_column"]: f for f in d["fields"]}  # noqa: E731
+        d = dict(good_definition(), load_strategy="INCREMENTAL", change_column="created",
+                 initial_watermark=" 2025-01-01 00:00+04 ")
+        self.assertEqual(codes(oca.validate_strategy(d, by(d))), [])
+        self.assertEqual(oca.strategy_of(d)["initial_watermark"], "2025-01-01 00:00+04")
+        d["initial_watermark"] = "2025-01-01 00:00"  # TIMESTAMPTZ needs an offset
+        self.assertEqual(codes(oca.validate_strategy(d, by(d))), ["START_VALUE_FORMAT"])
+        d = dict(good_definition(), load_strategy="FULL", initial_watermark="2025-01-01")
+        self.assertEqual(codes(oca.validate_strategy(d, by(d))), ["START_VALUE_NOT_INCREMENTAL"])
+        cases = [("DATE", "2025-01-31", True), ("DATE", "2025-02-30", False), ("DATE", "2025-01-01 10:00", False),
+                 ("TIMESTAMP", "2025-01-01", True), ("TIMESTAMP", "2025-01-01 10:00:05", True),
+                 ("TIMESTAMP", "01.01.2025", False), ("TIMESTAMPTZ", "2025-01-01 00:00Z", True),
+                 ("BIGINT", "-5", True), ("BIGINT", "12.5", False), ("INTEGER", "3000000000", False)]
+        for kind, value, ok in cases:
+            self.assertEqual(oca.start_value_valid(value, kind), ok, (kind, value))
+        nested = dict(good_definition(), strategy={"load_strategy": "INCREMENTAL", "change_column": "id",
+                                                   "initial_watermark": "100"})
+        self.assertEqual(codes(oca.validate_strategy(nested, by(nested))), [])
+        with self.assertRaises(ValidationError):
+            oca.ObjectConfigDocument(target_schema="stg", target_table="t", initial_watermark="1" * 101)
 
     def test_request_model(self):
         doc = oca.ObjectConfigDocument(target_schema="stg", target_table="t", load_strategy="INCREMENTAL",

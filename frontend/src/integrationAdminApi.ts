@@ -646,6 +646,8 @@ export interface ObjectLoadStrategy {
   change_column: string | null
   overlap_minutes: number
   delete_flag_column: string | null
+  // I29 (package 045): change value the first read of the version starts from (INCREMENTAL only).
+  initial_watermark?: string | null
 }
 
 
