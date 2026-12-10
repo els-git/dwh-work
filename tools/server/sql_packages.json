@@ -928,5 +928,35 @@
       "label": "044",
       "expected": 6
     }
+  },
+  "046": {
+    "number": "046",
+    "owner": "dwh_admin",
+    "marker": "etl.job_history_pipelines()",
+    "copy_db": "dwh_i08_08_046_test",
+    "check_expected": 5,
+    "added_rows": {},
+    "migration": {
+      "path": "database/migrations/046_object_job_history.sql",
+      "sha256": "0310D1DB1916A13F01C3442472DC6EB55D7110EBFFBE01BD500335E3339E4424"
+    },
+    "down": {
+      "path": "database/migrations/046_object_job_history.down.sql",
+      "sha256": "AB7BD26D7162EBF31CA5C045D3F72A9C148E0C4C7C712BF658932704487EB5DF"
+    },
+    "check": {
+      "path": "database/checks/046_object_job_history_check.sql",
+      "sha256": "5F96905CF2DFC5591BF406F6BBCD74899BDCEB5D3B9621AC8990CAE1E78749ED"
+    },
+    "test": {
+      "path": "database/tests/046_object_job_history_test.sql",
+      "sha256": "79A75C4DAF39AC0EE92E95FAC3D6374CE090D18621C11D0D05E1231C94DCD536"
+    },
+    "previous_check": {
+      "path": "database/checks/045_initial_watermark_check.sql",
+      "sha256": "CF966B4996E73F5CB9875F1F7D5737E87637FE2C9F8A054CB47892B779B9630A",
+      "label": "045",
+      "expected": 6
+    }
   }
 }
