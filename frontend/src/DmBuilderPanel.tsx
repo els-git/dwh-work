@@ -631,8 +631,33 @@ function DmBuilderPanel() {
     return lines.join('\n')
   }
 
+  // True when the SQL editor holds changes the version does not have yet (or the mode was switched to SQL).
+  function sqlUnsaved() {
+    if (!detail || !sqlMode) {
+      return false
+    }
+    if (detail.version.version_kind !== 'SQL' || sqlText !== (detail.version.sql_text ?? '')) {
+      return true
+    }
+    const fields = detail.definition.fields
+    if (sqlKey !== (fields.find(item => item.is_key)?.name ?? '')) {
+      return true
+    }
+    const saved = Object.fromEntries(fields.filter(item => item.title).map(item => [item.name, item.title ?? '']))
+    const titles = Object.fromEntries(Object.entries(sqlTitles).filter(([, title]) => title.trim() !== ''))
+    const names = new Set([...Object.keys(saved), ...Object.keys(titles)])
+    return [...names].some(name => (saved[name] ?? '').trim() !== (titles[name] ?? '').trim())
+  }
+
   async function publish() {
     if (!detail) {
+      return
+    }
+    // The server publishes the saved version: a query, key or column titles that are not saved yet would be left
+    // out, and a query that was never saved fails with a message about the builder. Ask to save first.
+    if (sqlUnsaved()) {
+      setNotice(null)
+      setError(t('dm.version.sql.saveFirst'))
       return
     }
     const versionId = detail.version.version_id
