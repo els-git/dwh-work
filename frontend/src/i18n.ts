@@ -1174,6 +1174,9 @@ const resources = {
         "retry": "Retry",
         "retryOds": "Retry ODS",
         "retryQueued": "Request #{{id}} queued",
+        "jobsShow": "Jobs",
+        "jobsHide": "Hide jobs",
+        "jobsNone": "The run has no jobs.",
         "retryHint": "Run the object again (the same request as on Data Loads)"
       },
       "navigation": {
@@ -2742,6 +2745,9 @@ const resources = {
         "retry": "Повторить",
         "retryOds": "Повторить ODS",
         "retryQueued": "Заявка №{{id}} поставлена в очередь",
+        "jobsShow": "Задания",
+        "jobsHide": "Скрыть задания",
+        "jobsNone": "У запуска нет заданий.",
         "retryHint": "Запустить объект ещё раз (та же заявка, что в «Загрузках»)"
       },
       "navigation": {
@@ -4310,6 +4316,9 @@ const resources = {
         "retry": "Təkrarla",
         "retryOds": "ODS-i təkrarla",
         "retryQueued": "Sorğu №{{id}} növbəyə qoyuldu",
+        "jobsShow": "Tapşırıqlar",
+        "jobsHide": "Tapşırıqları gizlət",
+        "jobsNone": "İcranın tapşırığı yoxdur.",
         "retryHint": "Obyekti yenidən işə salın (Yükləmələrdəki eyni sorğu)"
       },
       "navigation": {
