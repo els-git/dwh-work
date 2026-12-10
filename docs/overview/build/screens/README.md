@@ -4,7 +4,7 @@
 
 ```bash
 cd docs/overview/build/screens
-for s in s_admin1 s_admin2 s_admin3 s_admin4 s_admin5 s_admin6 s_admin7; do node shoot.cjs ./$s.cjs /tmp/shots; done
+for s in s_admin1 s_admin2 s_admin3 s_admin4 s_admin5 s_admin6 s_admin7 s_admin8; do node shoot.cjs ./$s.cjs /tmp/shots; done
 python3 build_images.py /tmp/shots ../../img/admin
 ```
 
