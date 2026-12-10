@@ -1,20 +1,30 @@
 import { Trans, useTranslation } from 'react-i18next'
 import { requestDiagnosis } from './aiBus'
 import {
+  Fragment,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
 import {
+  getEtlRunJobs,
+  getEtlRuns,
+} from './api'
+
+import type {
+  EtlJobRun,
+  EtlRun,
+} from './types'
+
+import {
   createObjectRunRequest,
   getIntegrationHistoryEtlErrors,
-  getIntegrationHistoryEtlRuns,
 } from './integrationAdminApi'
 
 import type {
   IntegrationHistoryEtlError,
-  IntegrationHistoryEtlRun,
 } from './integrationAdminApi'
 
 import {
@@ -146,6 +156,9 @@ interface AdminIntegrationHistoryProps {
   canDiagnose?: boolean
   // I13-02 (R4): "Retry" at the newest error of an object - the same request as "Run" on Data Loads.
   canRun?: boolean
+  // I08-08 (variant A): runs are open with the ETL view right; the errors tab, "Show errors" and its actions
+  // only to the integration administrator (ADMIN_INTEGRATION_MANAGE).
+  canErrors?: boolean
 }
 
 // stages of the object engine whose newest error can be retried from here
@@ -158,7 +171,7 @@ function isWarning(context: unknown): boolean {
     && (context as Record<string, unknown>).severity === 'WARNING'
 }
 
-export default function AdminIntegrationHistory({ canDiagnose = false, canRun = false }: AdminIntegrationHistoryProps) {
+export default function AdminIntegrationHistory({ canDiagnose = false, canRun = false, canErrors = false }: AdminIntegrationHistoryProps) {
   const { t } = useTranslation()
 
   const [groupFilter, setGroupFilter] = useState('ALL')
@@ -173,7 +186,14 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
   const [
     etlRuns,
     setEtlRuns,
-  ] = useState<IntegrationHistoryEtlRun[]>([])
+  ] = useState<EtlRun[]>([])
+
+  // I08-08: the jobs of one run with row counts (the former tab "Runs"); a newer click wins over an older answer
+  const [openRunId, setOpenRunId] = useState<number | null>(null)
+  const [openJobs, setOpenJobs] = useState<EtlJobRun[]>([])
+  const [jobsLoading, setJobsLoading] = useState(false)
+  const [jobsError, setJobsError] = useState<string | null>(null)
+  const jobsRequest = useRef(0)
 
   const [
     etlErrors,
@@ -253,11 +273,13 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
         etlRunResult,
         etlErrorResult,
       ] = await Promise.all([
-        getIntegrationHistoryEtlRuns(100),
-        getIntegrationHistoryEtlErrors(
-          100,
-          batchRunId ?? undefined,
-        ),
+        getEtlRuns(),
+        canErrors
+          ? getIntegrationHistoryEtlErrors(
+              100,
+              batchRunId ?? undefined,
+            )
+          : Promise.resolve([]),
       ])
 
       setEtlRuns(etlRunResult)
@@ -276,11 +298,13 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
     let cancelled = false
 
     void Promise.all([
-      getIntegrationHistoryEtlRuns(100),
-      getIntegrationHistoryEtlErrors(
-        100,
-        undefined,
-      ),
+      getEtlRuns(),
+      canErrors
+        ? getIntegrationHistoryEtlErrors(
+            100,
+            undefined,
+          )
+        : Promise.resolve([]),
     ])
       .then(([
         etlRunResult,
@@ -307,7 +331,40 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [canErrors])
+
+
+  async function toggleRun(
+    batchRunId: number,
+  ) {
+    if (openRunId === batchRunId) {
+      jobsRequest.current += 1
+      setOpenRunId(null)
+      return
+    }
+    const request = jobsRequest.current + 1
+    jobsRequest.current = request
+    setOpenRunId(batchRunId)
+    setOpenJobs([])
+    setJobsError(null)
+    setJobsLoading(true)
+    try {
+      const jobs = await getEtlRunJobs(batchRunId)
+      if (jobsRequest.current === request) {
+        setOpenJobs(jobs)
+      }
+    }
+    catch (reason) {
+      if (jobsRequest.current === request) {
+        setJobsError(errorMessage(reason))
+      }
+    }
+    finally {
+      if (jobsRequest.current === request) {
+        setJobsLoading(false)
+      }
+    }
+  }
 
 
   async function viewErrors(
@@ -380,6 +437,7 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
           <Trans i18nKey="batch.tr0247" />{etlRuns.length})
         </button>
 
+        {canErrors && (
         <button
           type="button"
           className={
@@ -393,6 +451,7 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
         >
           <Trans i18nKey="batch.tr0246" />{etlErrors.length})
         </button>
+        )}
       </nav>
 
       {
@@ -446,7 +505,8 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
                     {
                       etlRuns.map(
                         item => (
-                          <tr key={item.batch_run_id}>
+                          <Fragment key={item.batch_run_id}>
+                          <tr className={openRunId === item.batch_run_id ? 'selected-row' : undefined}>
                             <td>
                               #{item.batch_run_id}
                             </td>
@@ -510,8 +570,17 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
                             </td>
 
                             <td>
+                              <button
+                                type="button"
+                                className="admin-link-button"
+                                aria-expanded={openRunId === item.batch_run_id}
+                                onClick={() => { void toggleRun(item.batch_run_id) }}
+                              >
+                                {openRunId === item.batch_run_id ? t('errorHistory.jobsHide') : t('errorHistory.jobsShow')}
+                              </button>
                               {
-                                item.status.toUpperCase()
+                                canErrors
+                                && item.status.toUpperCase()
                                 !== 'SUCCESS'
                                   ? (
                                       <button
@@ -532,6 +601,48 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
                               }
                             </td>
                           </tr>
+                          {openRunId === item.batch_run_id && (
+                            <tr className="integration-history-jobs">
+                              <td colSpan={11}>
+                                {jobsLoading && <Trans i18nKey="batch.tr0257" />}
+                                {jobsError !== null && <div className="error"><span>{jobsError}</span></div>}
+                                {!jobsLoading && jobsError === null && openJobs.length === 0 && t('errorHistory.jobsNone')}
+                                {openJobs.length > 0 && (
+                                  <table className="data-table">
+                                    <thead>
+                                      <tr>
+                                        <th><Trans i18nKey="batch.tr0063" /></th>
+                                        <th><Trans i18nKey="batch.tr0036" /></th>
+                                        <th><Trans i18nKey="batch.tr0038" /></th>
+                                        <th><Trans i18nKey="batch.tr0082" /></th>
+                                        <th><Trans i18nKey="batch.tr0079" /></th>
+                                        <th><Trans i18nKey="batch.tr0072" /></th>
+                                        <th><Trans i18nKey="batch.tr0080" /></th>
+                                        <th><Trans i18nKey="batch.tr0078" /></th>
+                                        <th><Trans i18nKey="batch.tr0039" /></th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {openJobs.map(job => (
+                                        <tr key={job.job_run_id}>
+                                          <td><code>{job.job_code}</code></td>
+                                          <td><span className={statusBadgeClass(job.job_status)}>{job.job_status}</span></td>
+                                          <td><code>{job.target_schema}.{job.target_object}</code></td>
+                                          <td>{job.rows_read ?? ''}</td>
+                                          <td>{job.rows_inserted ?? ''}</td>
+                                          <td>{job.rows_updated ?? ''}</td>
+                                          <td>{job.rows_rejected ?? ''}</td>
+                                          <td>{job.error_count ?? ''}</td>
+                                          <td>{formatDateTime(job.finished_at)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                          </Fragment>
                         ),
                       )
                     }
@@ -543,7 +654,7 @@ export default function AdminIntegrationHistory({ canDiagnose = false, canRun = 
       }
 
       {
-        !loading && mode === 'etl-errors'
+        !loading && canErrors && mode === 'etl-errors'
           ? (
               <>
                 {

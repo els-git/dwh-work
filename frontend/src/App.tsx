@@ -1,23 +1,17 @@
 import { Trans } from 'react-i18next'
 import {
   useEffect,
-  useEffectEvent,
   useState,
 } from 'react'
 
 import {
-  getEtlRunJobs,
-  getEtlRuns,
   getHealth,
 } from './api'
 
 import type {
-  EtlJobRun,
-  EtlRun,
   HealthResponse,
 } from './types'
 
-import { formatDateTime } from './dateTime'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher, LocalizedText } from './LanguageControls'
 
@@ -45,25 +39,7 @@ type LoadsTab =
   | 'objects'
   | 'schedules'
   | 'marts'
-  | 'runs'
   | 'errors'
-
-function formatDate(
-  value: string | null | undefined,
-): string {
-  if (!value) {
-    return ''
-  }
-
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return formatDateTime(value)
-}
-
 
 function statusClass(
   status: string | null | undefined,
@@ -205,8 +181,9 @@ function App() {
     // I09: schedules — the same right as manual runs (P9)
     ...(canIntegrationAdmin ? ['schedules' as const] : []),
     ...(canIntegration ? ['marts' as const] : []),
-    ...(canEtl ? ['runs' as const] : []),
-    ...(canIntegrationAdmin ? ['errors' as const] : []),
+    // I08-08: one screen of runs — «Errors and history»; its runs are shown with the ETL view right,
+    // the errors and their actions only to the integration administrator
+    ...(canEtl || canIntegrationAdmin ? ['errors' as const] : []),
   ]
 
   const defaultLoadsTab: LoadsTab | null =
@@ -227,29 +204,6 @@ function App() {
     setHealth,
   ] = useState<HealthResponse | null>(null)
 
-  const [
-    etlRuns,
-    setEtlRuns,
-  ] = useState<EtlRun[]>([])
-
-  const [
-    selectedBatchId,
-    setSelectedBatchId,
-  ] = useState<number | null>(null)
-
-  const readSelectedBatchId = useEffectEvent(
-    () => selectedBatchId,
-  )
-
-  const [
-    etlJobs,
-    setEtlJobs,
-  ] = useState<EtlJobRun[]>([])
-
-  const [
-    etlLoading,
-    setEtlLoading,
-  ] = useState(false)
 
   const [
     initialLoading,
@@ -341,106 +295,6 @@ function App() {
 
 
 
-  useEffect(() => {
-    if (activePage !== 'loads' || loadsTab !== 'runs') {
-      return
-    }
-
-    let cancelled = false
-
-    async function loadEtlRuns() {
-      try {
-        setEtlLoading(true)
-        setError(null)
-
-        const runsResult =
-          await getEtlRuns()
-
-        if (cancelled) {
-          return
-        }
-
-        setEtlRuns(
-          runsResult,
-        )
-
-        const firstBatchId =
-          readSelectedBatchId()
-          ?? runsResult[0]?.batch_run_id
-          ?? null
-
-        if (firstBatchId === null) {
-          setSelectedBatchId(null)
-          setEtlJobs([])
-          return
-        }
-
-        setSelectedBatchId(
-          firstBatchId,
-        )
-
-        const jobsResult =
-          await getEtlRunJobs(
-            firstBatchId,
-          )
-
-        if (!cancelled) {
-          setEtlJobs(
-            jobsResult,
-          )
-        }
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'Unknown error',
-          )
-        }
-      } finally {
-        if (!cancelled) {
-          setEtlLoading(false)
-        }
-      }
-    }
-
-    void loadEtlRuns()
-
-    return () => {
-      cancelled = true
-    }
-  }, [activePage, loadsTab])
-
-
-  async function selectBatch(
-    batchRunId: number,
-  ) {
-    try {
-      setSelectedBatchId(
-        batchRunId,
-      )
-
-      setEtlLoading(true)
-      setError(null)
-
-      const jobsResult =
-        await getEtlRunJobs(
-          batchRunId,
-        )
-
-      setEtlJobs(
-        jobsResult,
-      )
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : 'Unknown error',
-      )
-    } finally {
-      setEtlLoading(false)
-    }
-  }
 
   function renderLoadsPage() {
     const current: LoadsTab | null =
@@ -461,6 +315,23 @@ function App() {
             </p>
           </div>
         </header>
+
+        {
+          // I08-08: the start error (health) was shown on the removed tab "Runs"
+          error
+            ? (
+              <div className="error">
+                <strong>
+                  <Trans i18nKey="batch.tr0040" />
+                </strong>
+
+                <span>
+                  {error}
+                </span>
+              </div>
+            )
+            : null
+        }
 
         <div className="tabs">
           {
@@ -495,308 +366,15 @@ function App() {
               ? <ObjectSchedulesPanel />
             : current === 'marts'
               ? <DmMartsPanel canRun={canIntegrationAdmin} canDiagnose={canAiDiagnose} />
-            : current === 'runs'
-              ? renderEtlPage()
-              : current === 'errors'
-                ? <AdminIntegrationHistory canDiagnose={canAiDiagnose} canRun={canIntegrationAdmin} />
-                : null
+            : current === 'errors'
+              ? <AdminIntegrationHistory canDiagnose={canAiDiagnose} canRun={canIntegrationAdmin} canErrors={canIntegrationAdmin} />
+              : null
         }
       </>
     )
   }
 
 
-  function renderEtlPage() {
-    return (
-      <>
-        <header className="workspace-header">
-          <div>
-            <div className="breadcrumb">
-              <Trans i18nKey="batch.tr0035" /> <LocalizedText translationKey="navigation.etl" />
-            </div>
-
-            <h1>
-              <LocalizedText translationKey="navigation.etl" />
-            </h1>
-
-            <p>
-              <Trans i18nKey="batch.tr0062" />
-            </p>
-          </div>
-
-          <div className="header-meta">
-            <span className="badge badge-accent">
-              {etlRuns.length} RUNS
-            </span>
-          </div>
-        </header>
-
-        {
-          error
-            ? (
-              <div className="error">
-                <strong>
-                  <Trans i18nKey="batch.tr0040" />
-                </strong>
-
-                <span>
-                  {error}
-                </span>
-              </div>
-            )
-            : null
-        }
-
-        {
-          etlLoading && etlRuns.length === 0
-            ? (
-              <div className="loading-panel">
-                <Trans i18nKey="batch.tr0065" />
-              </div>
-            )
-            : (
-              <>
-                <section className="etl-layout">
-                  <div className="data-table-wrapper">
-                    <table className="data-table etl-run-table">
-                      <thead>
-                        <tr>
-                          <th><Trans i18nKey="batch.tr0076" /></th>
-                          <th><Trans i18nKey="batch.tr0075" /></th>
-                          <th><Trans i18nKey="batch.tr0077" /></th>
-                          <th><Trans i18nKey="batch.tr0036" /></th>
-                          <th><Trans i18nKey="batch.tr0067" /></th>
-                          <th><Trans i18nKey="batch.tr0066" /></th>
-                          <th><Trans i18nKey="batch.tr0070" /></th>
-                          <th><Trans i18nKey="batch.tr0041" /></th>
-                          <th><Trans i18nKey="batch.tr0069" /></th>
-                          <th><Trans i18nKey="batch.tr0073" /></th>
-                          <th><Trans i18nKey="batch.tr0074" /></th>
-                          <th><Trans i18nKey="batch.tr0039" /></th>
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        {
-                          etlRuns.map(
-                            run => (
-                              <tr
-                                key={run.batch_run_id}
-                                className={
-                                  selectedBatchId
-                                    === run.batch_run_id
-                                    ? 'clickable-row selected-row'
-                                    : 'clickable-row'
-                                }
-                                onClick={
-                                  () => {
-                                    void selectBatch(
-                                      run.batch_run_id,
-                                    )
-                                  }
-                                }
-                              >
-                                <td className="code-value">
-                                  {run.batch_run_id}
-                                </td>
-
-                                <td>
-                                  <span className="badge badge-accent">
-                                    {run.run_mode ?? ''}
-                                  </span>
-                                </td>
-
-                                <td>
-                                  {run.attempt_no ?? ''}
-                                </td>
-
-                                <td>
-                                  <span
-                                    className={
-                                      statusClass(
-                                        run.status,
-                                      )
-                                    }
-                                  >
-                                    {run.status}
-                                  </span>
-                                </td>
-
-                                <td className="code-value">
-                                  {
-                                    run.root_batch_run_id
-                                    ?? ''
-                                  }
-                                </td>
-
-                                <td className="code-value">
-                                  {
-                                    run.resume_from_batch_run_id
-                                    ?? ''
-                                  }
-                                </td>
-
-                                <td>
-                                  {run.jobs_success}
-                                </td>
-
-                                <td>
-                                  {run.jobs_failed}
-                                </td>
-
-                                <td>
-                                  {run.jobs_skipped}
-                                </td>
-
-                                <td>
-                                  {run.contract_versions}
-                                </td>
-
-                                <td>
-                                  {run.mapping_versions}
-                                </td>
-
-                                <td>
-                                  {
-                                    formatDate(
-                                      run.finished_at,
-                                    )
-                                  }
-                                </td>
-                              </tr>
-                            ),
-                          )
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-
-                <div className="section-heading">
-                  <div>
-                    <span>
-                      <Trans i18nKey="batch.tr0068" />
-                    </span>
-
-                    <strong>
-                      {
-                        selectedBatchId
-                        ?? ''
-                      }
-                    </strong>
-                  </div>
-
-                  <small>
-                    {
-                      etlJobs.length
-                    } <Trans i18nKey="batch.tr0064" />
-                  </small>
-                </div>
-
-                <div className="data-table-wrapper">
-                  <table className="data-table etl-jobs-table">
-                    <thead>
-                      <tr>
-                        <th><Trans i18nKey="batch.tr0071" /></th>
-                        <th><Trans i18nKey="batch.tr0063" /></th>
-                        <th><Trans i18nKey="batch.tr0036" /></th>
-                        <th><Trans i18nKey="batch.tr0038" /></th>
-                        <th><Trans i18nKey="batch.tr0081" /></th>
-                        <th><Trans i18nKey="batch.tr0082" /></th>
-                        <th><Trans i18nKey="batch.tr0079" /></th>
-                        <th><Trans i18nKey="batch.tr0072" /></th>
-                        <th><Trans i18nKey="batch.tr0080" /></th>
-                        <th><Trans i18nKey="batch.tr0078" /></th>
-                        <th><Trans i18nKey="batch.tr0039" /></th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {
-                        etlJobs.map(
-                          job => (
-                            <tr key={job.job_run_id}>
-                              <td>
-                                {job.execution_order}
-                              </td>
-
-                              <td>
-                                <strong>
-                                  {job.job_code}
-                                </strong>
-
-                                <small className="block-muted">
-                                  job_run_id={
-                                    job.job_run_id
-                                  }
-                                </small>
-                              </td>
-
-                              <td>
-                                <span
-                                  className={
-                                    statusClass(
-                                      job.job_status,
-                                    )
-                                  }
-                                >
-                                  {job.job_status}
-                                </span>
-                              </td>
-
-                              <td className="code-value">
-                                {job.target_schema}.{
-                                  job.target_object
-                                }
-                              </td>
-
-                              <td className="code-value">
-                                {
-                                  job.reused_from_job_run_id
-                                  ?? ''
-                                }
-                              </td>
-
-                              <td>
-                                {job.rows_read ?? 0}
-                              </td>
-
-                              <td>
-                                {job.rows_inserted ?? 0}
-                              </td>
-
-                              <td>
-                                {job.rows_updated ?? 0}
-                              </td>
-
-                              <td>
-                                {job.rows_rejected ?? 0}
-                              </td>
-
-                              <td>
-                                {job.error_count ?? 0}
-                              </td>
-
-                              <td>
-                                {
-                                  formatDate(
-                                    job.finished_at,
-                                  )
-                                }
-                              </td>
-                            </tr>
-                          ),
-                        )
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )
-        }
-      </>
-    )
-  }
 
   if (initialLoading) {
     return (
