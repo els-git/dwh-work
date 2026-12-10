@@ -103,15 +103,16 @@ function strategyOf(
 
 
 // I29 (R5): formats of a start value by the type of the change field (the same as package 045).
-const START_VALUE_FORMATS: Record<string, { pattern: RegExp, format: string }> = {
-  DATE: { pattern: /^\d{4}-\d{2}-\d{2}$/, format: 'YYYY-MM-DD' },
-  TIMESTAMP: { pattern: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/, format: 'YYYY-MM-DD[ HH:MM[:SS]]' },
+// examples: what the user can type as is (shown joined with "or").
+const START_VALUE_FORMATS: Record<string, { pattern: RegExp, examples: string[] }> = {
+  DATE: { pattern: /^\d{4}-\d{2}-\d{2}$/, examples: ['2026-12-01'] },
+  TIMESTAMP: { pattern: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/, examples: ['2026-12-01', '2026-12-01 12:00'] },
   TIMESTAMPTZ: {
     pattern: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?([+-]\d{2}(:\d{2})?|Z)$/,
-    format: 'YYYY-MM-DD HH:MM[:SS]+04:00',
+    examples: ['2026-12-01 12:00+04:00'],
   },
-  INTEGER: { pattern: /^-?\d{1,10}$/, format: '123' },
-  BIGINT: { pattern: /^-?\d{1,19}$/, format: '123' },
+  INTEGER: { pattern: /^-?\d{1,10}$/, examples: ['123'] },
+  BIGINT: { pattern: /^-?\d{1,19}$/, examples: ['123'] },
 }
 
 // Type kind of a target column type for START_VALUE_FORMATS ("timestamp with time zone" -> TIMESTAMPTZ).
@@ -428,6 +429,7 @@ function ObjectConfigPanel({
 
   const startValue = startAllowed ? startText.trim() : ''
 
+  const startExamples = (startFormat?.examples ?? []).join(t('objectConfig.startValueOr'))
   const startValid = startValue === '' || startFormat === undefined || startFormat.pattern.test(startValue)
 
   function buildDefinition(): ObjectConfigDefinition {
@@ -920,7 +922,7 @@ function ObjectConfigPanel({
                             type="text"
                             maxLength={100}
                             value={startText}
-                            placeholder={startFormat?.format ?? ''}
+                            placeholder={startFormat?.examples[0] ?? ''}
                             disabled={busy || loadStrategy !== 'INCREMENTAL'}
                             title={loadStrategy !== 'INCREMENTAL' ? t('objectConfig.overlapOnlyIncremental') : undefined}
                             aria-invalid={!startValid}
@@ -929,8 +931,8 @@ function ObjectConfigPanel({
                           <small className={startValid ? undefined : 'error'}>
                             {
                               startValid
-                                ? t('objectConfig.startValueHint', { format: startFormat?.format ?? '—' })
-                                : t('objectConfig.startValueInvalid', { format: startFormat?.format ?? '' })
+                                ? t('objectConfig.startValueHint', { format: startExamples || '—' })
+                                : t('objectConfig.startValueInvalid', { format: startExamples })
                             }
                           </small>
                         </label>
