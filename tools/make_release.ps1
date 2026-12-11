@@ -1,11 +1,11 @@
 # I16: build a release package for the DWH server on this PC (plan I16, section 5).
 # Run from Windows PowerShell 5.1:
-#   & "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\make_release.ps1" -Version 2026.11.1
+#   & "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\make_release.ps1"
+# Without -Version the version is automatic: <YYYYMMDD>-<HHMM>-<commit7>, e.g. 20261211-1606-77e64e3.
 # Needs: clean main equal to origin/main (git pull first), npm (frontend build), internet to PyPI (wheels).
 # Result: runtime\releases\dwh_release_<Version>.zip and .sha256 - copy both to the server (SFTP).
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Version,
+    [string]$Version = "",
     [string]$PythonVersion = "3.13",
     [switch]$SkipBuild
 )
@@ -22,7 +22,10 @@ if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
 }
 
 Set-Location $project
-$arguments = @($script, "--version", $Version, "--python-version", $PythonVersion)
+$arguments = @($script, "--python-version", $PythonVersion)
+if ($Version) {
+    $arguments += @("--version", $Version)
+}
 if ($SkipBuild) {
     $arguments += "--skip-build"
 }

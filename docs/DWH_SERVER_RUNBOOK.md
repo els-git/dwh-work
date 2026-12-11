@@ -24,11 +24,12 @@
    ```powershell
    git -C "C:\Users\elshad.asgarov\Desktop\DWH\dwh" pull
    ```
-2. Собрать пакет (новая версия при каждом выпуске). Нужны чистая ветка `main`, равная `origin/main`, `npm` и доступ ПК к PyPI:
+2. Собрать пакет. Нужны чистая ветка `main`, равная `origin/main`, `npm` и доступ ПК к PyPI:
    ```powershell
-   & "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\make_release.ps1" -Version 2026.11.1
+   & "C:\Users\elshad.asgarov\Desktop\DWH\dwh\tools\make_release.ps1"
    ```
-   Результат: `runtime\releases\dwh_release_2026.11.1.zip` и `.sha256`, в конце `RELEASE_RESULT: PASS`.
+   Номер выпуска формируется сам (с 11.12.2026): `<ГГГГММДД>-<ЧЧММ>-<коммит, 7 знаков>` по времени ПК, например `20261211-1606-77e64e3` — совпадений нет, по номеру виден коммит. Номер печатается строкой `version:`. Явный номер по-прежнему можно задать `-Version <номер>`.
+   Результат: `runtime\releases\dwh_release_<номер>.zip` и `.sha256`, в конце `RELEASE_RESULT: PASS`.
 3. Скопировать оба файла на сервер в `/srv/dwh/incoming/` (WinSCP / `scp`).
 
 ## 2a. Проверка подготовленного сервера (шаги 4–5 плана)
