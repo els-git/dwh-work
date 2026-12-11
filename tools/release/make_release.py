@@ -1,7 +1,10 @@
 """Release package for the DWH server (I16, decision C4). Runs on the PC (tools/make_release.ps1).
 
-  python tools/release/make_release.py --version 2026.11.1 [--out runtime/releases]
+  python tools/release/make_release.py [--version 2026.11.1] [--out runtime/releases]
                                        [--python-version 3.13] [--skip-build]
+
+Without --version the version is made automatically: <local date YYYYMMDD>-<time HHMM>-<commit, 7 chars>,
+for example 20261211-1606-77e64e3 (unique by time, shows the released commit; no typing).
 
 dwh_release_<version>.zip contains:
   manifest.json      format, version, commit, Python version, SHA256 of every other file
@@ -99,11 +102,18 @@ def download_wheels(target: Path, python_version: str, requirements: Path, wheel
         raise ReleaseError("pip download failed (internet access to PyPI is needed on the PC)")
 
 
-def build(version: str, out: Path, python_version: str, skip_build: bool, wheels_from: Path | None = None,
+def auto_version(commit: str, now: datetime.datetime | None = None) -> str:
+    stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M")
+    return f"{stamp}-{commit[:7]}"
+
+
+def build(version: str | None, out: Path, python_version: str, skip_build: bool, wheels_from: Path | None = None,
           allow_branch: bool = False, now: datetime.datetime | None = None) -> tuple[Path, Path, dict]:
-    if not VERSION_RE.match(version):
+    if version and not VERSION_RE.match(version):
         raise ReleaseError("Version: letters, digits, '.', '_', '-' (up to 40)")
     commit = check_repository(allow_branch)
+    if not version:
+        version = auto_version(commit, now.astimezone() if now else None)
     out.mkdir(parents=True, exist_ok=True)
     package = out / f"dwh_release_{version}.zip"
     checksum = out / f"dwh_release_{version}.sha256"
@@ -137,7 +147,7 @@ def build(version: str, out: Path, python_version: str, skip_build: bool, wheels
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", required=True)
+    parser.add_argument("--version", help="optional; default: <YYYYMMDD>-<HHMM>-<commit7>")
     parser.add_argument("--out", default=str(PROJECT / "runtime" / "releases"))
     parser.add_argument("--python-version", default="3.13")
     parser.add_argument("--skip-build", action="store_true", help="use the existing frontend/dist")
@@ -151,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"RELEASE_RESULT: FAIL ({exc})")
         return 1
     wheels = sum(1 for name in manifest["files"] if name.startswith("wheels/"))
+    print(f"version: {manifest['version']}")
     print(f"package: {package} ({package.stat().st_size} bytes)")
     print(f"commit: {manifest['commit']}; wheels: {wheels}; Python on the server: {manifest['python']}")
     print(f"SHA256: {checksum.read_text().split()[0].upper()}  ({checksum.name})")
