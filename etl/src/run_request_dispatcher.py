@@ -1,5 +1,6 @@
 """Dispatcher of the DWH server (one pass per call): at license stage STOPPED nothing is started (I25, package 041);
-due object schedules become requests (I09, package 032), then
+due object schedules become requests (I09, package 032), group
+schedules start group runs and running group runs queue their next object (I15, package 047), then
 an object run request (I08, package 015), otherwise a DM mart run request (I19, package 018). The old CRM queue etl.run_request and its tasks (VALIDATE_STG, TRANSFORM_ODS,
 REFRESH_MARTS, RUN_DQ) were removed in I18 (package 020): every source is loaded as objects.
 """
@@ -82,6 +83,46 @@ def fire_schedules(
     if created:
         print(f"SCHEDULED REQUESTS CREATED: {created}")
     return created
+
+
+_GROUP_WARNED = False
+
+
+def process_groups(
+    conn,
+    name: str,
+) -> int:
+    """I15 (package 047): due group schedules start group runs, then every running group run moves forward.
+
+    A run takes the result of its object that was loading and queues the next object as an ordinary request of the
+    object queue (trigger GROUP); the request is executed by the same cycle. Without package 047 in the database
+    nothing happens. A failure is reported once (until the next success) and never stops the dispatcher.
+    """
+    global _GROUP_WARNED
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regprocedure('etl.object_group_advance(text)') IS NOT NULL")
+            present = cur.fetchone()[0]
+            started = queued = 0
+            if present:
+                cur.execute("SELECT etl.object_group_schedule_fire(%s)", (name,))
+                started = int(cur.fetchone()[0] or 0)
+                cur.execute("SELECT etl.object_group_advance(%s)", (name,))
+                queued = int(cur.fetchone()[0] or 0)
+        conn.commit()
+    except Exception as exc:  # noqa: BLE001 - groups must not stop single object runs
+        conn.rollback()
+        if not _GROUP_WARNED:
+            print("WARNING: object groups were not processed:", f"{type(exc).__name__}: {exc}")
+            _GROUP_WARNED = True
+        return 0
+    _GROUP_WARNED = False
+    if started:
+        print(f"GROUP RUNS STARTED BY SCHEDULE: {started}")
+    if queued:
+        print(f"GROUP REQUESTS CREATED: {queued}")
+    return queued
 
 
 _LICENSE_NOTE: str | None = None
@@ -199,6 +240,12 @@ def main(
 
         # I09: due schedules become requests of the object queue first.
         fire_schedules(
+            conn,
+            name,
+        )
+
+        # I15: group runs queue their next object before the object queue is read.
+        process_groups(
             conn,
             name,
         )

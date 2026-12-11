@@ -103,3 +103,36 @@ I15 добавляет **группу**: именованный список о�
 - Параллельной загрузки объектов группы нет: диспетчер выполняет одну заявку за раз.
 - Граф зависимостей (Г2 = B) и группы групп в объём не входят.
 - Ошибку на сервере вызвать можно только безопасно: неверной настройкой тестового объекта `PV_*` новой версией с последующим возвратом. CRM и `OPERATION_COLLECTOR` в приёмке не участвуют.
+
+## 8. Шаг 2 — опись на сервере (11.12.2026)
+
+Скрипт `database/diagnostics/i15_group_inventory.sql` (от `postgres`, только чтение), вывод пользователя:
+- таблиц групп нет; совпадения по имени — только таблицы данных CRM `stg/ods.app_retail_workflow_history`;
+- очередь `etl.object_run_request` — 19 колонок, как ожидалось; ограничения `object_run_request_trigger` и `object_run_request_trigger_kind_check` (`MANUAL`/`SCHEDULED`/`RETRY`) — имена совпадают с пакетом 032, индексы `active`, `object`, `pkey`, `queue`, `retry_once`;
+- объекты по источникам: `CFT_X` 3, `CRM_RETAIL` 19 (активных 18), `OPERATION_COLLECTOR` 1, `PROCESS_VIEWER` 3, `PV_API` 2, `PV_FILES` 5 (активных 4), `TEST_FOLDER` 1;
+- расписаний объектов 4 (включено 2) — Г5 актуально;
+- заявки за 30 дней: `MANUAL` 98 успешных / 20 неудачных, `SCHEDULED` 1671 / 8, `RETRY` 5 неудачных; длительность — до 3,4 мин, кроме `OPERATION_COLLECTOR` (в среднем 11,3, до 60 мин);
+- права функций — как ожидалось; права по умолчанию (владелец `dwh_admin`) в `etl` и `meta`: таблицы — `dwh_app` `SELECT`, `dwh_etl` `SELECT/INSERT/UPDATE/DELETE/TRUNCATE`; последовательности — `dwh_etl` `SELECT/UPDATE/USAGE`. Пакет 047 снимает их с новых объектов явно.
+
+## 9. Шаг 3 — песочница (11.12.2026)
+
+**Пакет 047** (`database/migrations/047_object_groups.sql`, откат `.down.sql`, check `database/checks/047_object_groups_check.sql`, тест `database/tests/047_object_groups_test.sql`, фикстура E0 `database/tests/fixtures/e0_047_queue_stub.sql`; запись в `tools/server/sql_packages.json`):
+- таблицы `meta.object_group`, `meta.object_group_member` (шаг 1–99, позиция внутри шага), `etl.object_group_schedule`, `etl.object_group_run`, `etl.object_group_run_item`, `etl.object_group_schedule_event`;
+- очередь: колонка `group_run_item_id`, вид заявки `GROUP` (ограничения 032 заменены, откат их возвращает);
+- `dwh_app`: `app.object_group_save`, `_schedule_save`, `_run_start`, `_run_resume`, `_run_stop`, `_list` — сессия `app.integration_run_admin_session_user`, журнал аудита `OBJECT_GROUP_*`;
+- `dwh_etl`: `etl.object_group_schedule_fire`, `etl.object_group_advance`;
+- откат отказывает, если есть группы или заявки `GROUP` (данные — из копии `pre-047`).
+
+**E0 PASS** (кластер песочницы, фикстуры: аудит, 015, объекты, очередь как в `dwh`, настоящий 032): check 032 7/7; check 047 до — 2/7, после — 7/7; права по умолчанию сняты со всех новых таблиц и последовательностей; тест G01–G14 PASS; тест 032 после 047 PASS; повторное применение — `STOP`; откат → check 047 2/7, check 032 7/7; повторное применение и тест — PASS; откат при существующей группе — `STOP`.
+
+**Код:**
+- диспетчер `etl/src/run_request_dispatcher.py` — `process_groups()` после расписаний объектов (без пакета 047 — ничего); тесты `backend/tests/test_dispatcher_queues.py`;
+- API `backend/src/dwh_api/object_group_admin.py` (7 маршрутов, список маршрутов `tools/pentest/api_routes.txt`), тесты `backend/tests/test_object_group.py`;
+- вкладка «Загрузки» → «Группы» (`frontend/src/ObjectGroupsPanel.tsx`; время расписания — общий `scheduleTime.ts`), тексты ru/en/az;
+- справка 1.35.0 (2.11, 2.5), `DWH_ENGINES.md` 1.34.0.
+
+**Проверки:** backend 643 OK; сборка OK, ESLint 0/0; сквозная API → пакет 047 на базе E0 23/23 (создание, повтор кода, изменение, расписание, второй запуск — 409, шаги по порядку, ошибка → `NOT_RUN`, «Продолжить с ошибки», «Остановить», неготовый объект — 422, аудит, без сессии — 401; завершение заявок имитировано владельцем вместо `run_object`); браузер на имитации API 16/16.
+
+**Не проверено в песочнице:** настоящая загрузка объектов группы (БД, API, файлы) через `run_object` — проверяется на шаге 6 на сервере.
+
+Далее — шаг 4: E1 пакета 047 на копии с выпуском, содержащим пакет.
