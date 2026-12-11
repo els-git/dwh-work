@@ -270,3 +270,54 @@
   font-size: 0.8em;
   background: rgba(120, 160, 220, 0.18);
 }
+
+/* I15: groups of objects */
+.group-editor .group-wide {
+  flex-basis: 100%;
+}
+
+.group-editor .group-wide input[type='text'] {
+  width: 100%;
+  max-width: 640px;
+}
+
+.group-members {
+  max-width: 760px;
+}
+
+.group-step {
+  width: 64px;
+}
+
+.group-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.group-add select {
+  min-width: 260px;
+  max-width: 100%;
+}
+
+.group-order,
+.group-items {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.group-warning {
+  color: var(--warning);
+  margin: 4px 0;
+}
+
+.group-run {
+  margin-bottom: 10px;
+}
+
+.group-editor,
+.group-editor p,
+.group-editor .group-order {
+  font-size: 13px;
+}

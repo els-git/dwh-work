@@ -22,6 +22,7 @@ import AdminIntegrationHistory from './AdminIntegrationHistory'
 import LoadsObjectsPanel from './LoadsObjectsPanel'
 import DmMartsPanel from './DmMartsPanel'
 import ObjectSchedulesPanel from './ObjectSchedulesPanel'
+import ObjectGroupsPanel from './ObjectGroupsPanel'
 import AiAssistantPanel from './AiAssistantPanel'
 import ReportingPage from './ReportingPage'
 import ServerLoadBadge from './ServerLoadBadge'
@@ -38,6 +39,7 @@ type PageKey =
 type LoadsTab =
   | 'objects'
   | 'schedules'
+  | 'groups'
   | 'marts'
   | 'errors'
 
@@ -180,6 +182,8 @@ function App() {
     ...(canIntegration ? ['objects' as const] : []),
     // I09: schedules — the same right as manual runs (P9)
     ...(canIntegrationAdmin ? ['schedules' as const] : []),
+    // I15: groups of objects — the same right as manual runs (G9)
+    ...(canIntegrationAdmin ? ['groups' as const] : []),
     ...(canIntegration ? ['marts' as const] : []),
     // I08-08: one screen of runs — «Errors and history»; its runs are shown with the ETL view right,
     // the errors and their actions only to the integration administrator
@@ -364,6 +368,8 @@ function App() {
             ? <LoadsObjectsPanel canRun={canIntegrationAdmin} canDiagnose={canAiDiagnose} />
             : current === 'schedules'
               ? <ObjectSchedulesPanel />
+            : current === 'groups'
+              ? <ObjectGroupsPanel />
             : current === 'marts'
               ? <DmMartsPanel canRun={canIntegrationAdmin} canDiagnose={canAiDiagnose} />
             : current === 'errors'

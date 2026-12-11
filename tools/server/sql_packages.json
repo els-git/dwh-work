@@ -958,5 +958,35 @@
       "label": "045",
       "expected": 6
     }
+  },
+  "047": {
+    "added_rows": {},
+    "check": {
+      "path": "database/checks/047_object_groups_check.sql",
+      "sha256": "8D4DFA3289121C7F3A9BB0A35D77F554F2D79455D8B6C807B12AFFE396D8FB48"
+    },
+    "check_expected": 7,
+    "copy_db": "dwh_i15_047_test",
+    "down": {
+      "path": "database/migrations/047_object_groups.down.sql",
+      "sha256": "7AA11E3565DA4485B0645D8EC5F82AB53EF49643CF0805A9216AA57C2DE2FFD0"
+    },
+    "marker": "etl.object_group_advance(text)",
+    "migration": {
+      "path": "database/migrations/047_object_groups.sql",
+      "sha256": "B08A0C05F44E46A1652033DD4F1F8AE4DAC55E16407EF379584C24D7182B7470"
+    },
+    "number": "047",
+    "owner": "dwh_admin",
+    "previous_check": {
+      "expected": 5,
+      "label": "046",
+      "path": "database/checks/046_object_job_history_check.sql",
+      "sha256": "5F96905CF2DFC5591BF406F6BBCD74899BDCEB5D3B9621AC8990CAE1E78749ED"
+    },
+    "test": {
+      "path": "database/tests/047_object_groups_test.sql",
+      "sha256": "0BA8E7B20B16C7DCBCFDE14F9AEDC1095C242E32E7B406676A71F2F37FB2982A"
+    }
   }
 }

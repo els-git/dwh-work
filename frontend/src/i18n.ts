@@ -21,6 +21,88 @@ const defaultLanguage: AppLanguage = 'en'
 const resources = {
   "en": {
     "translation": {
+      "group": {
+        "hint": "A group runs its objects step by step: step 1, then step 2 and so on; objects of one step in their order. An error stops the group; the run can be continued from that object. Rights — as for a manual run.",
+        "create": "Create group",
+        "loading": "Loading groups...",
+        "none": "No groups yet.",
+        "code": "Code",
+        "name": "Name",
+        "description": "Description",
+        "active": "Group is active",
+        "inactive": "inactive",
+        "members": "Objects and steps",
+        "membersHint": "Steps run one after another; objects of one step run in the order of the list (arrows).",
+        "noMembers": "No objects yet: add them below.",
+        "step": "Step",
+        "stepN": "Step {{n}}",
+        "up": "Up",
+        "down": "Down",
+        "remove": "Remove",
+        "addSearch": "Find object",
+        "addObject": "— object —",
+        "add": "Add",
+        "noRunOnSave": "Saving does not start a run.",
+        "scheduleNote": "Retries are not made; if the previous run is still going, the scheduled time is skipped. Objects' own schedules keep working.",
+        "warnNotReady": "Not ready (no published configuration or inactive), the group will not start: {{objects}}",
+        "warnOwnSchedule": "Has its own schedule as well — it keeps working, the group waits if the object is busy: {{objects}}",
+        "someNotReady": "some objects are not ready",
+        "someOwnSchedule": "some objects have their own schedule",
+        "saved": "Group «{{name}}» saved.",
+        "started": "Group run #{{id}} started: «{{group}}».",
+        "resumed": "Run #{{id}} continues: {{n}} objects.",
+        "stopped": "Run stopped.",
+        "stopping": "Stop requested: the loading object ({{n}}) finishes, the rest will not run.",
+        "resume": "Continue from the error",
+        "stop": "Stop",
+        "schedule": "Schedule",
+        "lastRuns": "Last runs",
+        "next": "next: {{time}}",
+        "finishedAt": "finished {{time}}",
+        "resumedCount": "continued {{n}} times",
+        "stopRequested": "stop requested by {{user}}",
+        "objectsSteps": "{{n}} objects, {{steps}} steps",
+        "run": {
+          "RUN": "Run",
+          "FULL_RERUN": "Full rerun"
+        },
+        "confirm": {
+          "RUN": "Run the group «{{group}}» ({{n}} objects) step by step?",
+          "FULL_RERUN": "Fully reload all {{n}} objects of the group «{{group}}» step by step?",
+          "resume": "Continue the run of «{{group}}» from the object that failed or was not run?",
+          "stop": "Stop the run of «{{group}}»? The loading object finishes, the rest are not run."
+        },
+        "runStatus": {
+          "RUNNING": "running",
+          "SUCCESS": "success",
+          "FAILED": "failed",
+          "CANCELLED": "stopped"
+        },
+        "itemStatus": {
+          "PENDING": "waiting its turn",
+          "WAITING": "object busy",
+          "QUEUED": "loading",
+          "SUCCESS": "success",
+          "FAILED": "failed",
+          "NOT_RUN": "not run"
+        },
+        "event": {
+          "STARTED": "run started",
+          "SKIPPED_BUSY": "skipped: group still running",
+          "SKIPPED_NOT_READY": "skipped: not ready"
+        },
+        "col": {
+          "group": "Group",
+          "objects": "Objects",
+          "lastRun": "Last run"
+        },
+        "invalid": {
+          "code": "Code: 2–60 Latin capital letters, digits or _, starting with a letter.",
+          "name": "Enter the name of the group.",
+          "members": "Add at least one object.",
+          "step": "Step must be a whole number from 1 to 99."
+        }
+      },
       "audit": {
         "eventsTab": "Audit journal",
         "secretsTab": "Source password operations",
@@ -725,7 +807,8 @@ const resources = {
         "trigger": {
           "MANUAL": "manual",
           "SCHEDULED": "scheduled",
-          "RETRY": "repeat"
+          "RETRY": "repeat",
+          "GROUP": "group"
         },
         "attempt": "No. {{n}}",
         "event": {
@@ -746,6 +829,7 @@ const resources = {
         "tab": {
           "objects": "Objects",
           "schedules": "Schedules",
+          "groups": "Groups",
           "marts": "Marts",
           "runs": "Runs",
           "errors": "Errors and history"
@@ -1593,6 +1677,88 @@ const resources = {
   },
   "ru": {
     "translation": {
+      "group": {
+        "hint": "Группа запускает объекты по шагам: шаг 1, затем шаг 2 и так далее; объекты одного шага — по порядку. Ошибка останавливает группу; запуск можно продолжить с этого объекта. Права — как у ручного запуска.",
+        "create": "Создать группу",
+        "loading": "Загрузка групп...",
+        "none": "Групп пока нет.",
+        "code": "Код",
+        "name": "Название",
+        "description": "Описание",
+        "active": "Группа включена",
+        "inactive": "выключена",
+        "members": "Объекты и шаги",
+        "membersHint": "Шаги выполняются один за другим; объекты одного шага — в порядке списка (стрелки).",
+        "noMembers": "Объектов пока нет: добавьте ниже.",
+        "step": "Шаг",
+        "stepN": "Шаг {{n}}",
+        "up": "Выше",
+        "down": "Ниже",
+        "remove": "Убрать",
+        "addSearch": "Найти объект",
+        "addObject": "— объект —",
+        "add": "Добавить",
+        "noRunOnSave": "Сохранение не запускает загрузку.",
+        "scheduleNote": "Повторов нет; если прошлый запуск ещё идёт, время по расписанию пропускается. Собственные расписания объектов продолжают работать.",
+        "warnNotReady": "Не готовы (нет опубликованной настройки или выключены), группа не запустится: {{objects}}",
+        "warnOwnSchedule": "Есть и собственное расписание — оно продолжает работать, группа ждёт, пока объект занят: {{objects}}",
+        "someNotReady": "есть неготовые объекты",
+        "someOwnSchedule": "у части объектов своё расписание",
+        "saved": "Группа «{{name}}» сохранена.",
+        "started": "Запуск группы №{{id}} начат: «{{group}}».",
+        "resumed": "Запуск №{{id}} продолжается: объектов — {{n}}.",
+        "stopped": "Запуск остановлен.",
+        "stopping": "Остановка запрошена: загружаемый объект ({{n}}) завершится, остальные не запустятся.",
+        "resume": "Продолжить с ошибки",
+        "stop": "Остановить",
+        "schedule": "Расписание",
+        "lastRuns": "Последние запуски",
+        "next": "следующий: {{time}}",
+        "finishedAt": "завершён {{time}}",
+        "resumedCount": "продолжен {{n}} раз",
+        "stopRequested": "остановку запросил {{user}}",
+        "objectsSteps": "объектов: {{n}}, шагов: {{steps}}",
+        "run": {
+          "RUN": "Запустить",
+          "FULL_RERUN": "Заново полностью"
+        },
+        "confirm": {
+          "RUN": "Запустить группу «{{group}}» ({{n}} объектов) по шагам?",
+          "FULL_RERUN": "Загрузить заново полностью все {{n}} объектов группы «{{group}}» по шагам?",
+          "resume": "Продолжить запуск «{{group}}» с объекта, который упал или не запускался?",
+          "stop": "Остановить запуск «{{group}}»? Загружаемый объект завершится, остальные не запустятся."
+        },
+        "runStatus": {
+          "RUNNING": "идёт",
+          "SUCCESS": "успешно",
+          "FAILED": "ошибка",
+          "CANCELLED": "остановлен"
+        },
+        "itemStatus": {
+          "PENDING": "ждёт очереди",
+          "WAITING": "объект занят",
+          "QUEUED": "загружается",
+          "SUCCESS": "успешно",
+          "FAILED": "ошибка",
+          "NOT_RUN": "не запускался"
+        },
+        "event": {
+          "STARTED": "запуск начат",
+          "SKIPPED_BUSY": "пропуск: группа ещё идёт",
+          "SKIPPED_NOT_READY": "пропуск: не готова"
+        },
+        "col": {
+          "group": "Группа",
+          "objects": "Объекты",
+          "lastRun": "Последний запуск"
+        },
+        "invalid": {
+          "code": "Код: 2–60 латинских заглавных букв, цифр или _, с буквы.",
+          "name": "Укажите название группы.",
+          "members": "Добавьте хотя бы один объект.",
+          "step": "Шаг — целое число от 1 до 99."
+        }
+      },
       "audit": {
         "eventsTab": "Журнал аудита",
         "secretsTab": "Операции с паролями источников",
@@ -2297,7 +2463,8 @@ const resources = {
         "trigger": {
           "MANUAL": "вручную",
           "SCHEDULED": "по расписанию",
-          "RETRY": "повтор"
+          "RETRY": "повтор",
+          "GROUP": "группа"
         },
         "attempt": "№{{n}}",
         "event": {
@@ -2318,6 +2485,7 @@ const resources = {
         "tab": {
           "objects": "Объекты",
           "schedules": "Расписания",
+          "groups": "Группы",
           "marts": "Витрины",
           "runs": "Запуски",
           "errors": "Ошибки и история"
@@ -3165,6 +3333,88 @@ const resources = {
   },
   "az": {
     "translation": {
+      "group": {
+        "hint": "Qrup obyektləri addım-addım işə salır: 1-ci addım, sonra 2-ci və s.; bir addımın obyektləri sıra ilə. Xəta qrupu dayandırır; işə salmanı həmin obyektdən davam etdirmək olar. Hüquqlar — əl ilə işə salma kimi.",
+        "create": "Qrup yarat",
+        "loading": "Qruplar yüklənir...",
+        "none": "Hələ qrup yoxdur.",
+        "code": "Kod",
+        "name": "Ad",
+        "description": "Təsvir",
+        "active": "Qrup aktivdir",
+        "inactive": "deaktiv",
+        "members": "Obyektlər və addımlar",
+        "membersHint": "Addımlar bir-birinin ardınca icra olunur; bir addımın obyektləri siyahı sırası ilə (oxlar).",
+        "noMembers": "Hələ obyekt yoxdur: aşağıda əlavə edin.",
+        "step": "Addım",
+        "stepN": "Addım {{n}}",
+        "up": "Yuxarı",
+        "down": "Aşağı",
+        "remove": "Çıxar",
+        "addSearch": "Obyekt tap",
+        "addObject": "— obyekt —",
+        "add": "Əlavə et",
+        "noRunOnSave": "Yadda saxlama yükləməni işə salmır.",
+        "scheduleNote": "Təkrar yoxdur; əvvəlki işə salma hələ gedirsə, cədvəl vaxtı buraxılır. Obyektlərin öz cədvəlləri işləməyə davam edir.",
+        "warnNotReady": "Hazır deyil (dərc olunmuş tənzimləmə yoxdur və ya deaktivdir), qrup işə düşməyəcək: {{objects}}",
+        "warnOwnSchedule": "Öz cədvəli də var — o işləyir, obyekt məşğul olduqda qrup gözləyir: {{objects}}",
+        "someNotReady": "hazır olmayan obyektlər var",
+        "someOwnSchedule": "bəzi obyektlərin öz cədvəli var",
+        "saved": "«{{name}}» qrupu yadda saxlanıldı.",
+        "started": "Qrupun №{{id}} işə salınması başladı: «{{group}}».",
+        "resumed": "№{{id}} davam edir: obyekt sayı — {{n}}.",
+        "stopped": "İşə salma dayandırıldı.",
+        "stopping": "Dayandırma istənildi: yüklənən obyekt ({{n}}) bitəcək, qalanları işə düşməyəcək.",
+        "resume": "Xətadan davam et",
+        "stop": "Dayandır",
+        "schedule": "Cədvəl",
+        "lastRuns": "Son işə salmalar",
+        "next": "növbəti: {{time}}",
+        "finishedAt": "bitdi {{time}}",
+        "resumedCount": "{{n}} dəfə davam etdirilib",
+        "stopRequested": "dayandırmanı {{user}} istədi",
+        "objectsSteps": "obyekt: {{n}}, addım: {{steps}}",
+        "run": {
+          "RUN": "İşə sal",
+          "FULL_RERUN": "Tam yenidən"
+        },
+        "confirm": {
+          "RUN": "«{{group}}» qrupu ({{n}} obyekt) addım-addım işə salınsın?",
+          "FULL_RERUN": "«{{group}}» qrupunun bütün {{n}} obyekti addım-addım tam yenidən yüklənsin?",
+          "resume": "«{{group}}» işə salınması xəta verən və ya işə düşməyən obyektdən davam etdirilsin?",
+          "stop": "«{{group}}» işə salınması dayandırılsın? Yüklənən obyekt bitəcək, qalanları işə düşməyəcək."
+        },
+        "runStatus": {
+          "RUNNING": "gedir",
+          "SUCCESS": "uğurlu",
+          "FAILED": "xəta",
+          "CANCELLED": "dayandırılıb"
+        },
+        "itemStatus": {
+          "PENDING": "növbə gözləyir",
+          "WAITING": "obyekt məşğuldur",
+          "QUEUED": "yüklənir",
+          "SUCCESS": "uğurlu",
+          "FAILED": "xəta",
+          "NOT_RUN": "işə düşməyib"
+        },
+        "event": {
+          "STARTED": "işə salındı",
+          "SKIPPED_BUSY": "buraxıldı: qrup hələ gedir",
+          "SKIPPED_NOT_READY": "buraxıldı: hazır deyil"
+        },
+        "col": {
+          "group": "Qrup",
+          "objects": "Obyektlər",
+          "lastRun": "Son işə salma"
+        },
+        "invalid": {
+          "code": "Kod: 2–60 latın böyük hərfi, rəqəm və ya _, hərflə başlamalı.",
+          "name": "Qrupun adını daxil edin.",
+          "members": "Ən azı bir obyekt əlavə edin.",
+          "step": "Addım 1-dən 99-a qədər tam ədəddir."
+        }
+      },
       "audit": {
         "eventsTab": "Audit jurnalı",
         "secretsTab": "Mənbə parolları ilə əməliyyatlar",
@@ -3869,7 +4119,8 @@ const resources = {
         "trigger": {
           "MANUAL": "əl ilə",
           "SCHEDULED": "cədvəl üzrə",
-          "RETRY": "təkrar"
+          "RETRY": "təkrar",
+          "GROUP": "qrup"
         },
         "attempt": "№{{n}}",
         "event": {
@@ -3890,6 +4141,7 @@ const resources = {
         "tab": {
           "objects": "Obyektlər",
           "schedules": "Cədvəllər",
+          "groups": "Qruplar",
           "marts": "Vitrinlər",
           "runs": "İcralar",
           "errors": "Xətalar və tarixçə"

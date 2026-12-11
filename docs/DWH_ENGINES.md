@@ -1,6 +1,6 @@
 # DWH — движки приложения
 
-<sub>Версия **1.33.0** · **09.12.2026** · Описывает устройство движков по коду репозитория `els-git/dwh-work`. Документ обновляется вместе с изменением движков. Что из этого подтверждено на сервере — см. реестр `docs/DWH_CURRENT_FUNCTIONALITY.md`.</sub>
+<sub>Версия **1.34.0** · **11.12.2026** · Описывает устройство движков по коду репозитория `els-git/dwh-work`. Документ обновляется вместе с изменением движков. Что из этого подтверждено на сервере — см. реестр `docs/DWH_CURRENT_FUNCTIONALITY.md`.</sub>
 
 ## 0. Общая картина
 
@@ -105,6 +105,7 @@
 - Заявки создаёт API функциями `app.integration_object_run_request_create/_cancel` и `app.dm_mart_run_request_create/_cancel` с проверкой права.
 - **Лицензия (I25, пакет 041).** В начале каждого цикла `loads_stopped_by_license()` читает `etl.license_current()` и считает этап (`dwh_api.license_core.compute_status`: подпись Ed25519, отпечаток `/etc/machine-id`, даты). На этапе `STOPPED` (с 29-го дня после конца лицензии или ознакомительного периода) расписания не срабатывают и заявки не берутся; работающая загрузка доходит до конца. Без пакета 041 или при любой ошибке проверки загрузки не останавливаются. Этап печатается в журнал службы при смене (`LICENSE STAGE: …`). В API те же этапы: прослойка `license_middleware` (`dwh_api.license_admin.restriction_for`) на этапах `RESTRICTED`/`STOPPED` отвечает `423` на изменения в `/api/admin/` и `/api/ai/admin/` (`LICENSE_RESTRICTED`), кроме `/api/admin/license` и заявок запуска; на `STOPPED` — и на новые заявки запуска (`LICENSE_LOADS_STOPPED`), отмена заявки разрешена. Предел пользователей держит триггер `trg_license_user_limit` на `app.user_account`.
 - **Расписания (I09, пакет 032).** На каждом цикле до очереди объектов диспетчер вызывает `etl.object_schedule_fire(worker)` (`fire_schedules()`; без пакета 032 — ничего). Наступившее расписание `etl.object_schedule` даёт заявку `SCHEDULED` от пользователя, включившего расписание; занятый объект — пропуск `SKIPPED_BUSY`, неготовый — `SKIPPED_NOT_READY` (`etl.object_schedule_event`); после простоя — один запуск, следующий считается от текущего времени (`etl.object_schedule_next`, пояс `Asia/Baku`, минуты и часы — по сетке от 2026-01-01 00:00). Неудачная заявка `SCHEDULED`/`RETRY` повторяется `RETRY` (до `retry_count` раз, через `retry_delay_minutes`), если после неё не было новой заявки объекта. Вид запуска — `etl.object_run_request.trigger_kind` (`MANUAL`/`SCHEDULED`/`RETRY`), номер попытки — `attempt`. Расписание сохраняет API `PUT /api/admin/integrations/object-schedules/{id}` (`app.object_schedule_save`, сохранение заявку не создаёт), список — `GET …/object-schedules` (`app.object_schedule_list`); экран — «Загрузки» → «Расписания».
+- **Группы объектов (I15, пакет 047).** После расписаний объектов диспетчер вызывает `process_groups()`: `etl.object_group_schedule_fire(worker)` (наступившие расписания групп `etl.object_group_schedule` начинают запуск `SCHEDULED`; идущий запуск группы — пропуск `SKIPPED_BUSY`, неактивная группа или неготовые объекты — `SKIPPED_NOT_READY`, `etl.object_group_schedule_event`; повторов нет) и `etl.object_group_advance(worker)` (без пакета 047 — ничего). Запуск группы `etl.object_group_run` проходит объекты `etl.object_group_run_item` по шагу и позиции, по одному: завершённая заявка даёт итог объекта; `FAILED` останавливает группу (остальные — `NOT_RUN`, запуск — `FAILED`); при запрошенной остановке после завершения текущего объекта запуск — `CANCELLED`; следующий объект получает заявку `trigger_kind = 'GROUP'` (`group_run_item_id`, вид `RUN`/`FULL_RERUN` — один на группу) от пользователя, начавшего запуск, а если у объекта уже есть активная заявка — ждёт (`WAITING`); неготовый объект — `FAILED` `OBJECT_NOT_READY`. Заявки группы выполняет обычная очередь объектов. API `/api/admin/integrations/object-groups` (список, создание, изменение, расписание, запуск) и `/api/admin/integrations/object-group-runs/{id}/resume|stop` вызывает функции `app.object_group_*` с проверкой права, как у ручного запуска; события `OBJECT_GROUP_*` и `OBJECT_RUN_REQUEST_CREATED` — в журнале аудита; экран — «Загрузки» → «Группы».
 
 ## 3. Шлюз источников
 
@@ -323,6 +324,7 @@
 
 | Версия | Дата | Изменения |
 |---|---|---|
+| 1.34.0 | 11.12.2026 | Группы объектов (I15): пакет 047, `process_groups()` в диспетчере, вид заявки `GROUP`, API `/api/admin/integrations/object-groups`, вкладка «Группы» |
 | 1.33.0 | 09.12.2026 | I29: начальное значение INCREMENTAL (пакет 045), проверка места по читаемой части, `DISK_SPACE_UNKNOWN` (раздел 1.1) |
 | 1.32.0 | 09.12.2026 | I10: источник Oracle — шлюз, адаптер, типы, загрузка (раздел 3c) |
 | 1.31.0 | 02.12.2026 | I28: графики витрин (раздел 7) |

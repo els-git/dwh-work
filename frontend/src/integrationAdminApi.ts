@@ -1143,7 +1143,7 @@ export function cancelObjectRunRequest(
 // saving never starts a run, the dispatcher creates the requests when the time comes.
 export type ScheduleFrequency = 'EVERY_MINUTES' | 'EVERY_HOURS' | 'DAILY' | 'WEEKLY'
 export type ScheduleRunKind = 'RUN' | 'FULL_RERUN'
-export type ScheduleTrigger = 'MANUAL' | 'SCHEDULED' | 'RETRY'
+export type ScheduleTrigger = 'MANUAL' | 'SCHEDULED' | 'RETRY' | 'GROUP'
 
 export interface ObjectSchedule {
   schedule_id: number
@@ -1225,6 +1225,157 @@ export function saveObjectSchedule(
     `/api/admin/integrations/object-schedules/${sourceObjectId}`,
     { method: 'PUT', body: JSON.stringify(input) },
   )
+}
+
+// I15 (package 047): groups of objects. One run kind for the whole group (G7); steps go one after another, the objects
+// of a step in their order (G2); an error stops the group (G3). The dispatcher queues the objects of a run.
+export type GroupRunStatus = 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED'
+export type GroupItemStatus = 'PENDING' | 'WAITING' | 'QUEUED' | 'SUCCESS' | 'FAILED' | 'NOT_RUN'
+
+export interface GroupObject {
+  source_object_id: number
+  source_code: string
+  source_type?: string
+  source_schema: string
+  source_object: string
+  is_active: boolean
+  ready: boolean
+  own_schedule_enabled: boolean
+}
+
+export interface GroupMemberInfo extends GroupObject {
+  step_no: number
+  position: number
+}
+
+export interface GroupSchedule {
+  schedule_id: number
+  enabled: boolean
+  frequency: ScheduleFrequency
+  every_n: number | null
+  at_time: string | null
+  week_days: number[] | null
+  run_kind: ScheduleRunKind
+  time_zone: string
+  owner_username: string | null
+  next_run_at: string | null
+  last_fired_at: string | null
+  updated_at: string
+  updated_by_username: string
+}
+
+export interface GroupRunItem {
+  item_id: number
+  source_object_id: number
+  step_no: number
+  position: number
+  label: string
+  status: GroupItemStatus
+  request_id: number | null
+  request_status: string | null
+  attempts: number
+  result_code: string | null
+  message: string | null
+  started_at: string | null
+  finished_at: string | null
+}
+
+export interface GroupRun {
+  group_run_id: number
+  status: GroupRunStatus
+  run_kind: ScheduleRunKind
+  trigger_kind: 'MANUAL' | 'SCHEDULED'
+  requested_by: string
+  started_at: string
+  finished_at: string | null
+  stop_requested_at: string | null
+  stop_requested_by: string | null
+  resumed_count: number
+  message: string | null
+  items: GroupRunItem[]
+}
+
+export interface GroupScheduleEvent {
+  event_id: number
+  event: 'STARTED' | 'SKIPPED_BUSY' | 'SKIPPED_NOT_READY'
+  occurred_at: string
+  planned_at: string | null
+  group_run_id: number | null
+  message: string | null
+}
+
+export interface ObjectGroup {
+  group_id: number
+  group_code: string
+  group_name: string
+  description: string | null
+  is_active: boolean
+  updated_at: string
+  updated_by_username: string
+  members: GroupMemberInfo[]
+  schedule: GroupSchedule | null
+  events: GroupScheduleEvent[]
+  runs: GroupRun[]
+}
+
+export interface ObjectGroupList {
+  time_zone: string
+  now: string
+  groups: ObjectGroup[]
+  objects: GroupObject[]
+}
+
+export interface ObjectGroupInput {
+  group_code: string | null
+  group_name: string
+  description: string | null
+  is_active: boolean
+  members: { source_object_id: number, step_no: number }[]
+}
+
+export interface ObjectGroupScheduleInput {
+  enabled: boolean
+  frequency: ScheduleFrequency
+  every_n: number | null
+  at_time: string | null
+  week_days: number[] | null
+  run_kind: ScheduleRunKind
+}
+
+const GROUPS = '/api/admin/integrations/object-groups'
+const GROUP_RUNS = '/api/admin/integrations/object-group-runs'
+
+export function getObjectGroups(): Promise<ObjectGroupList> {
+  return apiRequest<ObjectGroupList>(GROUPS)
+}
+
+export function saveObjectGroup(groupId: number | null, input: ObjectGroupInput): Promise<{ group_id: number }> {
+  return apiRequest<{ group_id: number }>(groupId === null ? GROUPS : `${GROUPS}/${groupId}`,
+    { method: groupId === null ? 'POST' : 'PUT', body: JSON.stringify(input) })
+}
+
+export function saveObjectGroupSchedule(
+  groupId: number,
+  input: ObjectGroupScheduleInput,
+): Promise<{ schedule_id: number, enabled: boolean, next_run_at: string | null }> {
+  return apiRequest<{ schedule_id: number, enabled: boolean, next_run_at: string | null }>(
+    `${GROUPS}/${groupId}/schedule`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export function startObjectGroupRun(groupId: number, runKind: ScheduleRunKind): Promise<{ group_run_id: number }> {
+  return apiRequest<{ group_run_id: number }>(`${GROUPS}/${groupId}/runs`,
+    { method: 'POST', body: JSON.stringify({ run_kind: runKind }) })
+}
+
+export function resumeObjectGroupRun(groupRunId: number): Promise<{ group_run_id: number, items: number }> {
+  return apiRequest<{ group_run_id: number, items: number }>(`${GROUP_RUNS}/${groupRunId}/resume`, { method: 'POST' })
+}
+
+export function stopObjectGroupRun(
+  groupRunId: number,
+): Promise<{ group_run_id: number, stopped: boolean, objects_loading: number }> {
+  return apiRequest<{ group_run_id: number, stopped: boolean, objects_loading: number }>(
+    `${GROUP_RUNS}/${groupRunId}/stop`, { method: 'POST' })
 }
 
 // I11: API objects - HTTP request, cURL, credential, check of the request, structure.
